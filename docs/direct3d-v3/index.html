@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Direct3D-V3 深度解读 · 取消 VAE，在原生体素域直接扩散 · 3D-Research</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#ffffff; --ink:#1a2332; --ink2:#4b5a6e; --ink3:#8494a9;
+    --line:#e3e9f2; --blue:#2563eb; --indigo:#6366f1; --orange:#ea8a3c; --teal:#0d9488;
+    --purple:#8b5cf6; --red:#dc4c4c; --green:#16a34a; --gold:#d97706;
+    --shadow:0 1px 3px rgba(20,40,80,.06),0 6px 18px rgba(20,40,80,.06);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.65}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+  nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:28px;height:56px}
+  nav .brand{font-weight:700;font-size:15px;white-space:nowrap;flex:none}
+  nav .brand span{color:var(--blue)}
+  nav .links{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+  nav .links a{padding:6px 14px;border-radius:8px;font-size:14px;color:var(--ink2);font-weight:500}
+  nav .links a:hover{background:#eef2fb;color:var(--blue);text-decoration:none}
+  .hero{padding:56px 0 40px;background:linear-gradient(180deg,#eaf1ff 0%,var(--bg) 100%)}
+  .hero .tag{display:inline-block;background:#dbe8ff;color:#1d4ed8;font-size:12.5px;font-weight:600;padding:4px 12px;border-radius:99px;margin-bottom:14px}
+  .hero h1{font-size:31px;line-height:1.32;letter-spacing:-.5px}
+  .hero h1 em{font-style:normal;color:var(--blue)}
+  .hero .sub{color:var(--ink2);font-size:15.5px;margin-top:10px;max-width:960px}
+  .hero .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
+  .hero .meta span.pill{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--ink2);box-shadow:var(--shadow)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow)}
+  .stat b{display:block;font-size:26px;color:var(--blue);letter-spacing:-.5px}
+  .stat span{font-size:13px;color:var(--ink3)}
+  section{padding:44px 0}
+  section.alt{background:#fbfcfe;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .sec-head{margin-bottom:26px}
+  .sec-head .kicker{font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--blue);text-transform:uppercase}
+  .sec-head h2{font-size:26px;margin-top:4px;letter-spacing:-.3px}
+  .sec-head p{color:var(--ink2);font-size:14.5px;margin-top:6px;max-width:920px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:22px}
+  h3.block-title{font-size:17px;margin:34px 0 14px;display:flex;align-items:center;gap:10px}
+  h3.block-title::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--blue)}
+  h3.block-title.c-indigo::before{background:var(--indigo)}
+  h3.block-title.c-orange::before{background:var(--orange)}
+  h3.block-title.c-teal::before{background:var(--teal)}
+  h3.block-title.c-purple::before{background:var(--purple)}
+  h3.block-title.c-red::before{background:var(--red)}
+  h3.block-title.c-green::before{background:var(--green)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .chart-box{position:relative;height:330px}
+  .chart-note{font-size:12.5px;color:var(--ink3);margin-top:10px}
+  .method-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow)}
+  .method-card h4{font-size:15.5px;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .method-card .cls{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;background:#dbeafe;color:#1d4ed8;flex-shrink:0}
+  .method-card .tagline{font-size:12.5px;color:var(--ink3);margin-bottom:8px}
+  .method-card p{font-size:13.5px;color:var(--ink2)}
+  .method-card .pros{font-size:12.5px;color:#15803d;margin-top:6px}
+  .method-card .cons{font-size:12.5px;color:#c2410c;margin-top:2px}
+  .method-card.hl{border-color:#bfd4fb;background:linear-gradient(180deg,#f3f7ff,#fff)}
+  table{width:100%;border-collapse:collapse;font-size:12.8px;background:var(--card)}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#eef4ff;color:var(--ink2);font-weight:700;font-size:12.5px;white-space:nowrap}
+  tr:hover td{background:#f8fbff}
+  tr.ours td{background:#e8f0fe;font-weight:600}
+  tr.ours:hover td{background:#dce9fd}
+  tr.dim td{color:var(--ink3)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+  .badge-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap}
+  .tag-good{background:#e4f7ec;color:#15803d}
+  .tag-bad{background:#ffe4e0;color:#c2410c}
+  .tag-mid{background:#fff4e0;color:#b45309}
+  .callout{background:linear-gradient(90deg,#eff5ff,#eef9ff);border:1px solid #d3e2fb;border-radius:12px;padding:16px 20px;font-size:14px;color:var(--ink2);margin-top:16px}
+  .callout b{color:var(--ink)}
+  .callout.warn{background:linear-gradient(90deg,#fff6ec,#fdf2f2);border-color:#f5d9c0}
+  .callout.ok{background:linear-gradient(90deg,#eefaf2,#f0f8ff);border-color:#c9e9d6}
+  .summary-box{background:#f3f7ff;border:1px solid #dbe8ff;border-radius:12px;padding:14px 18px;font-size:13.5px;color:var(--ink2);margin-top:16px}
+  .summary-box b{color:var(--ink)}
+  .sub-h{font-size:14.5px;font-weight:700;color:var(--ink);margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+  .sub-h .t{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;background:#dbeafe;color:#1d4ed8}
+  .svg-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+  .svg-card svg{display:block;max-width:100%;height:auto}
+  .svg-cap{font-size:12.5px;color:var(--ink3);margin-top:8px;text-align:center}
+  .eq{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:12px 0;font-family:"Cambria Math","Times New Roman",serif;font-size:14.5px;color:var(--ink);overflow-x:auto;line-height:2}
+  .eq .cmt{font-family:"Segoe UI","PingFang SC",sans-serif;color:var(--ink3);font-size:12.5px}
+  .concl{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow)}
+  .concl .n{display:inline-block;font-size:12px;font-weight:700;color:var(--blue);margin-bottom:6px}
+  .concl.c-red{border-left-color:var(--red)} .concl.c-red .n{color:var(--red)}
+  .concl.c-purple{border-left-color:var(--purple)} .concl.c-purple .n{color:var(--purple)}
+  .concl.c-green{border-left-color:var(--green)} .concl.c-green .n{color:var(--green)}
+  .concl.c-orange{border-left-color:var(--orange)} .concl.c-orange .n{color:var(--orange)}
+  .concl.c-teal{border-left-color:var(--teal)} .concl.c-teal .n{color:var(--teal)}
+  .concl.c-indigo{border-left-color:var(--indigo)} .concl.c-indigo .n{color:var(--indigo)}
+  .concl h4{font-size:15px;margin-bottom:6px}
+  .concl p{font-size:13.5px;color:var(--ink2)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;margin-top:8px}
+  .kv dt{color:var(--ink3);white-space:nowrap}
+  .kv dd{color:var(--ink2)}
+  .takeaway{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;box-shadow:var(--shadow);border-top:3px solid var(--blue)}
+  .takeaway h4{font-size:15px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .takeaway .idx{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:700;flex-shrink:0}
+  .takeaway p{font-size:13.5px;color:var(--ink2)}
+  .takeaway .why{font-size:12.5px;color:var(--ink3);margin-top:6px}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--ink3);font-size:13px}
+  code{background:#eef2fb;border-radius:4px;padding:1px 5px;font-size:12.5px;font-family:Consolas,Monaco,monospace}
+  ul.tight{margin-left:20px}
+  ul.tight li{margin-bottom:7px;font-size:13.8px;color:var(--ink2)}
+  ul.tight li b{color:var(--ink)}
+  ol.trends{margin-left:22px}
+  ol.trends li{margin-bottom:12px;font-size:13.8px;color:var(--ink2)}
+  ol.trends li b{color:var(--ink)}
+  .cmp{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+  .cmp div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+  .cmp .who{font-size:12px;font-weight:700;color:var(--ink3)}
+  .cmp .act{font-size:13.5px;font-weight:700;margin-top:4px}
+  .cmp .d{font-size:12.5px;color:var(--ink2);margin-top:4px}
+  .cmp div.hl{border-color:#bfd4fb;background:linear-gradient(180deg,#f3f7ff,#fff)}
+  .quote{background:#f8fafc;border-left:3px solid var(--blue);border-radius:8px;padding:10px 16px;margin:10px 0;font-size:13.5px;color:var(--ink2)}
+  .quote .src{display:block;font-size:12px;color:var(--ink3);margin-top:4px}
+  .algo{background:#f8fafc;border:1px solid var(--line);border-left:3px solid var(--indigo);border-radius:10px;padding:14px 18px;margin:12px 0;font-size:13.3px;color:var(--ink2)}
+  .algo .step{display:flex;gap:10px;margin-bottom:8px}
+  .algo .step:last-child{margin-bottom:0}
+  .algo .no{flex:0 0 22px;height:22px;border-radius:6px;background:#dbeafe;color:#1d4ed8;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+  .algo b{color:var(--ink)}
+  @media (max-width:960px){.grid2,.grid3,.grid4,.stats,.cmp{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="brand">3D<span>-Research</span> · 论文深度解读</div>
+    <div class="links">
+      <a href="../index.html" style="font-weight:700;color:#2563eb">← 返回首页</a>
+      <a href="#conclusion">① 结论</a>
+      <a href="#problem">② 取消 latent</a>
+      <a href="#native">③ 原生体素域 ★</a>
+      <a href="#signals">④ 三个几何信号</a>
+      <a href="#recon" style="font-weight:700;color:#1d4ed8">⑤ 生成式重建 ★</a>
+      <a href="#exp">⑥ 主实验</a>
+      <a href="#abl">⑦ 消融</a>
+      <a href="#limits" style="font-weight:700;color:#1d4ed8">⑧ 局限与机会 ★</a>
+      <a href="#spec">⑨ 参数契约</a>
+      <a href="../pbr-materials/index.html" style="font-weight:700;color:#ea8a3c">PBR 材质专题 →</a>
+      <a href="../3d-generation-2026/index.html" style="font-weight:700;color:#0d9488">前沿合集 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">🔬 论文深度解读 · 2026-12-10 · arXiv:2611.26511v1 · ACM TOG 45(6) · 南京大学 × DreamTech × Oxford</span>
+    <h1>把 VAE 整层拆掉<br><em>Direct3D-V3</em>：在原生体素域直接去噪 SDF 网格</h1>
+    <p class="sub">
+      原生 3D 生成这几年一直在卷「更好的 latent」：vecset、三平面、结构化稀疏体素、O-Voxel……架构各不相同，却共享同一个前提——<b>先由 VAE 把几何压进 latent，再让扩散模型去建模</b>。
+      本文指出这个前提自带两条无法靠改 latent 设计消除的硬伤：<b>VAE 重建在扩散模型看到数据之前就抹掉了细节</b>，以及 <b>VAE 优化重建、扩散优化分布匹配，两阶段目标错配</b>。
+      Direct3D-V3 的答案是取消 VAE，让 DiT 在训练与采样时都直接建模 raw SDF voxel grid（X ∈ R<sup>R×R×R×1</sup>）。
+      取消压缩之后代价立刻变成三次方增长，因此用<b>表面稀疏 patch + 双粒度 DiT</b>（patch 级管全局语义、轻量 voxel 级补局部 SDF）撑到 <b>1536³</b>；
+      又因为丢掉了 VAE 解码器隐式学到的流形先验，补回<b>邻体素隐式流形正则（IMR）</b>、<b>渲染法线监督</b>与<b>相机预测辅助分支</b>三个几何信号。
+      原生 SDF 输出还顺带解锁了生成式重建：法线图不再用来做 2D 编辑，而是直接对 SDF 体素做梯度更新。
+    </p>
+    <div class="meta">
+      <span class="pill">📄 18 页 · ACM Trans. Graph. 45(6), Art. 244 · 2026-12 · arXiv v1 2026-11-19</span>
+      <span class="pill">👥 Shuang Wu*, Jiachen Qian, Youtian Lin, Feihu Zhang, Philip Torr, Yao Yao†, Xun Cao†</span>
+      <span class="pill">🏢 南京大学 · DreamTech · 中国香港大学 · University of Oxford</span>
+      <span class="pill">🔗 <a href="https://arxiv.org/abs/2611.26511v1" target="_blank">arXiv:2611.26511v1</a></span>
+      <span class="pill">🌐 <a href="https://dreamtechai.github.io/Direct3D-V3" target="_blank">项目页</a> · DOI 10.1145/3842524 · CC BY 4.0</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>1536³</b><span>原生 SDF 生成分辨率（Hi3DGen 法线监督止于 256³）</span></div>
+      <div class="stat"><b>68.97</b><span>组件消融最终 Normal-FID（仅 patch DiT 为 92.96）</span></div>
+      <div class="stat"><b>28.2×</b><span>1024³ 下 IMR 把平均边界边 25,353 → 898</span></div>
+      <div class="stat"><b>4.66 / 5</b><span>用户研究「几何质量」评分（TRELLIS2 3.81）</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ① 结论 -->
+<section id="conclusion">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 01 · TAKEAWAYS</div>
+      <h2>先把结论读完</h2>
+      <p>共 9 条。第 1–4 条出自论文（§1 / §3 / §6），第 5–9 条是本站读完全部 8 张表格、15 张图与附录 A–C 后的判断，<b>不是论文原话</b>。</p>
+    </div>
+    <div class="grid2">
+      <div class="concl">
+        <span class="n">结论 01 · 核心论点</span>
+        <h4>两条 intrinsic limitations 是设计 latent 修不掉的</h4>
+        <p>论文在 §1 明确写：VAE 重建是<b>信息瓶颈</b>，编码阶段丢掉的细节扩散模型再也见不到；且两阶段存在<b>目标错配</b>——VAE 为重建优化、扩散为匹配学到的 latent 分布优化。作者由此判断「继续精修 latent 设计不太可能消除任一条」，直接质疑压缩本身。</p>
+      </div>
+      <div class="concl c-indigo">
+        <span class="n">结论 02 · 关键手段</span>
+        <h4>生成状态就是 raw SDF voxel grid</h4>
+        <p>用 x<sub>0</sub>-prediction 的 flow matching 直接预测干净体素网格；把 R³ 网格切成 p³ 的<b>非重叠 patch</b>，只在第一阶段给出的<b>表面邻近 patch 集合 S</b> 上做扩散（|S| ≪ (R/p)³）。patch 级 DiT 负责全局语义，轻量 voxel 级 DiT 在 patch 内恢复高频 SDF 变化，两者合起来让 1536³ 可训练。</p>
+      </div>
+      <div class="concl c-orange">
+        <span class="n">结论 03 · 容易忽略的代价</span>
+        <h4>拆掉 VAE，也拆掉了它的隐式流形先验</h4>
+        <p>VAE 解码器为重建合法形状而训练，隐式学到了曲面附近 SDF 场的局部结构，所以带噪 latent 也常能解出水密面。潜变量自由 DiT 没有这层先验，微小 SDF 误差就会在 Marching Cubes 后产生零水平集穿越不一致的孔洞。作者试过 Eikonal 正则，但它要求任意点梯度 2-范数为 1，<b>与经验 TSDF 分布冲突、严重时训练崩溃</b>，改为离散 Lipschitz 约束。</p>
+      </div>
+      <div class="concl c-teal">
+        <span class="n">结论 04 · 架构红利</span>
+        <h4>输出是 SDF，法线监督与测试时优化才便宜</h4>
+        <p>预测值可直接 Marching Cubes 成网格、用 Nvdiffrast 渲染法线，梯度回传到 SDF 网格本身。对比 Hi3DGen：它也要先经 VAE 解码才能渲染法线，显存开销把分辨率锁在 256³。同一份原生输出又让生成式重建可以<b>直接在 SDF 域做梯度更新</b>，不必每步解码一次 latent。</p>
+      </div>
+      <div class="concl c-red">
+        <span class="n">结论 05 · 本站 · 指标读法</span>
+        <h4>语义对齐几乎打平：Uni3D 只赢 <b>0.0008</b></h4>
+        <p>Table 2：Ours 0.4198 vs Direct3D-S2 0.4190（Uni3D↑）；ULIP-2 0.4535 vs UltraShape 0.4510（+0.0025）。论文自己也承认这两个指标<b>主要反映与条件图的语义对齐，无法直接测几何精度</b>。真正拉开差距的是用户研究（几何质量 4.66 vs 3.81）与 Normal-FID 消融，别把 0.0008 当成「SOTA 大胜」。</p>
+      </div>
+      <div class="concl c-green">
+        <span class="n">结论 06 · 本站 · 消融读法</span>
+        <h4>IMR 修的是拓扑，不是画质分数</h4>
+        <p>Table 4 里加 IMR 只把 Normal-FID 从 75.80 降到 73.24（−2.56，四步里最小的一步）；但 Table 5 显示平均边界边在 256³ 从 2,462 → 196（12.6×）、1024³ 从 25,353 → 898（<b>28.2×</b>）。论文还说明 IMR 之后<b>仍需常规后处理补洞</b>才能得到水密网格。所以 IMR 的价值在「产出物能不能用」，不在 FID 数字。</p>
+      </div>
+      <div class="concl c-purple">
+        <span class="n">结论 07 · 本站 · 默认设置是算力妥协</span>
+        <h4>p=4 的 Normal-FID 更好，但每步慢 <b>11.6×</b></h4>
+        <p>Table 6：p=4 得 57.63，默认 p=8 得 68.97，p=12 得 76.21。可 Table 8 显示 1536³ 下 p=4 要 353,637 个 patch token / 45,128 MB / 每步 53.76 s，p=8 只要 76,435 / 24,174 MB / 4.64 s。论文选 p=8 是<b>保真度与效率的折中</b>，不是质量最优点；把它当「架构上限」会误读。</p>
+      </div>
+      <div class="concl c-orange">
+        <span class="n">结论 08 · 本站 · 重建结果的张力</span>
+        <h4>可见表面赢了，体积 IoU 却输给 TRELLIS2</h4>
+        <p>Table 3：CD 0.0131、F1@0.95 0.9600、F1@0.99 0.6043 三项第一，但 Volume IoU 0.3815 <b>低于</b> TRELLIS2 的 0.3884。法线引导天然只作用于预测视角下可见的表面朝向，而 §4.3 强调「生成先验补全未见区域」——两者合起来说明：<b>观测对齐的收益集中在可见面，内部/未见体积并没有同步受益</b>。</p>
+      </div>
+      <div class="concl c-red">
+        <span class="n">结论 09 · 本站 · 最值得盯的一句</span>
+        <h4>作者亲口把 PBR 通道列为 future work</h4>
+        <p>§6 Limitations 第二条：目前只做几何，<b>原则上可给体素网格加 texture / material / PBR 属性通道</b>，但在原生空间联合建模几何与外观需要额外设计来稳住训练、保持表面结构与材质信号的一致性。这正好是本站 <a href="../pbr-materials/index.html">PBR 材质专题</a>与<a href="../native-3d-texture/index.html">原生 3D 纹理生成研究资料</a>在追的方向——一线团队承认的能力缺口，比从文献统计出的空白更硬。</p>
+      </div>
+    </div>
+    <div class="summary-box"><b>一句话：</b>Direct3D-V3 不是在 latent 赛道上再赢一次，而是把「先压缩再生成」这条共同前提拆掉，用稀疏表面 patch + 双粒度 DiT 换回可扩展性，再用三个几何信号补回 VAE 曾经白送的先验与监督通路；代价是第一阶段表面索引成为新的单点依赖，而外观通道仍是空白。</div>
+  </div>
+</section>
+
+<!-- ② 取消 latent -->
+<section id="problem" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 02 · WHY LATENT-FREE</div>
+      <h2>两条 intrinsic limitations，与一张路线对比</h2>
+      <p>§2.1 把近年原生 3D 生成按 latent 参数化分成三类；§2.2 则把 latent-free 的血脉追到图像侧的 DDPM / EDM 与近期的 JiT / DiP / DeCo / PixelDiT。作者的区别很直白：图像侧的潜变量自由方法<b>不能直接搬到 3D</b>，因为 SDF 体素网格稀疏、吃显存、且和网格抽取耦合。</p>
+    </div>
+
+    <div class="grid2">
+      <div class="method-card hl">
+        <h4>瓶颈一 · 信息瓶颈 <span class="cls">RECONSTRUCTION</span></h4>
+        <p class="tagline">VAE reconstruction removes fine geometric detail before the diffusion model ever sees the data</p>
+        <p>3D VAE 必须把细节表面结构编进紧凑表示再解码回来，局部高频细节丢在编码阶段；扩散模型训练时看到的是已经损失过一次的 latent，<b>无论生成器多强都补不回来</b>。这解释了为什么 Dora / Hunyuan3D 2.0 要靠 sharp edge sampling 与更强 cross-attention 去「抢救」VAE 的保真度。</p>
+        <p class="cons">→ 优化 latent 设计只能缓解，不能消除瓶颈本身。</p>
+      </div>
+      <div class="method-card hl">
+        <h4>瓶颈二 · 目标错配 <span class="cls">OBJECTIVE MISMATCH</span></h4>
+        <p class="tagline">VAE trained for reconstruction, diffusion trained for distribution matching</p>
+        <p>两阶段独立训练：VAE 优化重建保真，扩散优化匹配「学到的」latent 分布。生成器因此同时被<b>表示自身的保真度上限</b>与<b>两个目标之间的 gap</b> 约束。这是架构级问题，换 vecset / triplane / sparse voxel 只改变 gap 的形状。</p>
+        <p class="cons">→ 参数化再花哨，两段目标仍不是同一个。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title">两条管线的分层视图</h3>
+    <div class="svg-card">
+      <svg viewBox="0 0 680 268" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="潜变量扩散与原生体素域扩散的管线对比">
+        <rect x="8" y="8" width="664" height="116" rx="12" fill="#fbfcfe" stroke="#e3e9f2"/>
+        <text x="20" y="28" font-size="12.5" font-weight="700" fill="#8494a9" font-family="Segoe UI,PingFang SC,sans-serif">既有范式 · latent diffusion（vecset / triplane / sparse voxel / O-Voxel）</text>
+
+        <rect x="24" y="42" width="118" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+        <text x="83" y="64" font-size="12" font-weight="700" text-anchor="middle" fill="#1a2332" font-family="Segoe UI,PingFang SC,sans-serif">GT 网格</text>
+        <text x="83" y="82" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">raw SDF / mesh</text>
+
+        <rect x="176" y="42" width="132" height="56" rx="8" fill="#fee8e4" stroke="#f2b8ae"/>
+        <text x="242" y="62" font-size="12" font-weight="700" text-anchor="middle" fill="#c2410c" font-family="Segoe UI,PingFang SC,sans-serif">VAE 编码 ①</text>
+        <text x="242" y="80" font-size="10.5" text-anchor="middle" fill="#9a3412" font-family="Segoe UI,PingFang SC,sans-serif">细节在此丢失</text>
+
+        <rect x="342" y="42" width="132" height="56" rx="8" fill="#eef2fb" stroke="#c7d7f5"/>
+        <text x="408" y="62" font-size="12" font-weight="700" text-anchor="middle" fill="#1d4ed8" font-family="Segoe UI,PingFang SC,sans-serif">DiT 扩散 ②</text>
+        <text x="408" y="80" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">匹配 latent 分布</text>
+
+        <rect x="508" y="42" width="144" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+        <text x="580" y="62" font-size="12" font-weight="700" text-anchor="middle" fill="#1a2332" font-family="Segoe UI,PingFang SC,sans-serif">VAE 解码 → MC</text>
+        <text x="580" y="80" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">解码器白送流形先验</text>
+
+        <path d="M142 70 L172 70" stroke="#8494a9" stroke-width="1.6"/><path d="M167 65 L173 70 L167 75 Z" fill="#8494a9"/>
+        <path d="M308 70 L338 70" stroke="#8494a9" stroke-width="1.6"/><path d="M333 65 L339 70 L333 75 Z" fill="#8494a9"/>
+        <path d="M474 70 L504 70" stroke="#8494a9" stroke-width="1.6"/><path d="M499 65 L505 70 L499 75 Z" fill="#8494a9"/>
+        <text x="340" y="114" font-size="11" text-anchor="middle" fill="#c2410c" font-family="Segoe UI,PingFang SC,sans-serif">① 重建目标  ≠  ② 分布匹配目标</text>
+
+        <rect x="8" y="136" width="664" height="116" rx="12" fill="#f3f7ff" stroke="#bfd4fb"/>
+        <text x="20" y="156" font-size="12.5" font-weight="700" fill="#1d4ed8" font-family="Segoe UI,PingFang SC,sans-serif">Direct3D-V3 · latent-free diffusion in the native voxel domain</text>
+
+        <rect x="24" y="170" width="118" height="56" rx="8" fill="#ffffff" stroke="#c7d7f5"/>
+        <text x="83" y="192" font-size="12" font-weight="700" text-anchor="middle" fill="#1a2332" font-family="Segoe UI,PingFang SC,sans-serif">GT SDF 网格</text>
+        <text x="83" y="210" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">R×R×R×1</text>
+
+        <rect x="176" y="170" width="132" height="56" rx="8" fill="#dbeafe" stroke="#93b4f7"/>
+        <text x="242" y="190" font-size="12" font-weight="700" text-anchor="middle" fill="#1d4ed8" font-family="Segoe UI,PingFang SC,sans-serif">表面 patch 索引</text>
+        <text x="242" y="208" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">第一阶段只给 S</text>
+
+        <rect x="342" y="170" width="132" height="56" rx="8" fill="#2563eb" stroke="#1d4ed8"/>
+        <text x="408" y="190" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff" font-family="Segoe UI,PingFang SC,sans-serif">双粒度 DiT ★</text>
+        <text x="408" y="208" font-size="10.5" text-anchor="middle" fill="#dbeafe" font-family="Segoe UI,PingFang SC,sans-serif">直接预测 x̂₀</text>
+
+        <rect x="508" y="170" width="144" height="56" rx="8" fill="#ffffff" stroke="#c7d7f5"/>
+        <text x="580" y="190" font-size="12" font-weight="700" text-anchor="middle" fill="#1a2332" font-family="Segoe UI,PingFang SC,sans-serif">MC → 网格 / 法线</text>
+        <text x="580" y="208" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">IMR 补回流形先验</text>
+
+        <path d="M142 198 L172 198" stroke="#2563eb" stroke-width="1.6"/><path d="M167 193 L173 198 L167 203 Z" fill="#2563eb"/>
+        <path d="M308 198 L338 198" stroke="#2563eb" stroke-width="1.6"/><path d="M333 193 L339 198 L333 203 Z" fill="#2563eb"/>
+        <path d="M474 198 L504 198" stroke="#2563eb" stroke-width="1.6"/><path d="M499 193 L505 198 L499 203 Z" fill="#2563eb"/>
+        <text x="340" y="242" font-size="11" text-anchor="middle" fill="#1d4ed8" font-family="Segoe UI,PingFang SC,sans-serif">训练与采样都在同一信号空间，评测也在这个空间</text>
+      </svg>
+      <div class="svg-cap">图 1（本站重绘，非论文原图）：上为 §1 总结的既有范式，下为本文路线。红色块是被删掉的 VAE 编码，蓝色块是新加的表面索引与双粒度生成器。</div>
+    </div>
+    <div class="svg-cap" style="text-align:left;margin-top:12px">对照 Figure 2（p.4）与 §2.1–2.2 的文字描述重绘；论文 Figure 1 是生成结果拼图，Figure 2 才是框架总览。</div>
+
+    <h3 class="block-title c-indigo">路线对比：谁在压缩、谁能做几何监督、能到多少分辨率</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>路线</th><th>代表工作</th><th>生成状态</th><th>几何/法线监督</th><th>分辨率上限</th><th>备注</th></tr></thead>
+        <tbody>
+          <tr><td>vecset latent</td><td>3DShape2VecSet / CLAY / TripoSG / Dora / Hunyuan3D 2.0</td><td>定长 token 集合 → 神经场</td><td><span class="badge-tag tag-bad">需 VAE 解码</span></td><td class="num">—</td><td>Dora / HY3D 2.0 从 VAE 侧抢救细节</td></tr>
+          <tr><td>triplane latent</td><td>Direct3D / Hyper3D</td><td>三正交特征平面（+低分辨率 3D 网格）</td><td><span class="badge-tag tag-bad">需 VAE 解码</span></td><td class="num">—</td><td>注入显式位置结构，比纯隐式 token 易扩</td></tr>
+          <tr><td>结构化稀疏体素 latent</td><td>TRELLIS / Direct3D-S2 / SparseFlex / Sparc3D / TRELLIS2</td><td>结构化 latent / O-Voxel</td><td><span class="badge-tag tag-bad">需 VAE 解码</span></td><td class="num">1536³</td><td>TRELLIS2 是本文最接近的高分辨率对手</td></tr>
+          <tr><td>早期 3D latent-free</td><td>SDF-Diffusion</td><td>raw SDF</td><td><span class="badge-tag tag-mid">未涉及</span></td><td class="num">128³</td><td>避免 VAE 压缩，但精度受限</td></tr>
+          <tr><td>潜变量侧法线监督</td><td>Hi3DGen</td><td>latent → VAE decoder → mesh</td><td><span class="badge-tag tag-mid">解码后渲染</span></td><td class="num">256³</td><td>解码显存开销把规模锁死</td></tr>
+          <tr class="ours"><td>原生体素域 latent-free</td><td><b>Direct3D-V3</b></td><td>raw TSDF 体素网格（表面稀疏 patch）</td><td><span class="badge-tag tag-good">MC 直出 + Nvdiffrast</span></td><td class="num">1536³</td><td>纯 transformer，无需 sparse 3D conv 基础设施</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="chart-note">口径：分辨率一列只填论文明确写出的数字（§1、§2.2、§3.4 与 Figure 7 讨论）；「—」表示原文未在该路线给出可比分辨率。此表为本站按 §2.1–2.2 整理，不是论文原表。</div>
+
+    <div class="callout">🔗 <b>与本站的关系：</b>被点名的 <a href="../trellis2/index.html"><b>TRELLIS.2 深度解读</b></a>是唯一同达 1536³ 的对手，但它仍属「结构化稀疏 latent」；<a href="../hi3d3/index.html"><b>Hi3D 3.0</b></a>与<a href="../hunyuan3d-studio/index.html"><b>Hunyuan3D Studio</b></a>则从 PBR 资产与语义 UV 一侧回答「产出物能不能进管线」。本文的结论是另一条路：<b>先把压缩拆掉，再补几何先验</b>。</div>
+  </div>
+</section>
+
+<!-- ③ 原生体素域 -->
+<section id="native">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 03 · NATIVE VOXEL DOMAIN</div>
+      <h2>扩散契约、表面 patch 与双粒度 DiT</h2>
+      <p>§3.1 定义生成状态与 flow matching，§3.2 解释为什么一个 DiT 不够。这一节是全文最工程化的部分，也是 1536³ 能跑起来的原因。</p>
+    </div>
+
+    <h3 class="block-title">3.1 · 生成状态与 x₀-prediction flow matching</h3>
+    <div class="grid2">
+      <div class="card">
+        <div class="sub-h"><span class="t">FORMULATION</span>几何状态</div>
+        <p style="font-size:13.6px;color:var(--ink2)">形状表示为均匀 SDF 体素网格 X ∈ R<sup>R×R×R×1</sup>，每体素存一个 SDF 值。作者强调这个<b>最小表示是刻意选的</b>：原则上与 FlexiCubes / Sparc3D / O-Voxel 兼容，但为了验证「无 latent 也能追平或超过潜变量方法」这个核心假设，不引入任何复杂表示设计。</p>
+        <div class="eq">x<sub>t</sub> = t · x<sub>0</sub> + (1 − t) · ε, &nbsp; ε ∼ N(0, I), &nbsp; t ∈ [0, 1]<br>
+          v<sub>t</sub> = x<sub>0</sub> − ε &nbsp; <span class="cmt">（线性插值，ground-truth velocity）</span><br>
+          x̂<sub>0</sub> = f<sub>θ</sub>(x<sub>t</sub>, t, c) &nbsp; <span class="cmt">（JiT 式 x₀-prediction，直接预测干净体素网格）</span><br>
+          v̂<sub>t</sub> = (x̂<sub>0</sub> − x<sub>t</sub>) / (1 − t), &nbsp; L<sub>fm</sub> = E<sub>t,x₀,ε</sub> ‖v̂<sub>t</sub> − v<sub>t</sub>‖²
+        </div>
+        <p class="chart-note">对应论文式 (1)–(4)。注意 f<sub>θ</sub> 的输出不是噪声、也不是 latent，而是与评测空间一致的 raw SDF 网格——这正是后面法线监督与测试时优化能直接接上的原因。</p>
+      </div>
+      <div class="card">
+        <div class="sub-h"><span class="t">TOKENIZATION</span>表面 patch 稀疏化</div>
+        <ul class="tight">
+          <li>把 R³ 网格切成<b>非重叠 p³ patch</b>，得 (R/p)³ 个 patch token，每个维度 p³；高分辨率下依然太多。</li>
+          <li>利用「<b>SDF 只在网格曲面附近有意义</b>」：|S| ≪ (R/p)³，扩散只在表面邻近 patch 集合 S = {x<sub>i</sub> ∈ R<sup>p³</sup> | i ∈ S} 上进行。</li>
+          <li>第一阶段模型只负责<b>快速生成低分辨率粗网格</b>并给出 S；训练时从 GT 网格抽，采样时由第一阶段给。</li>
+          <li>作者明确说<b>第一阶段不是本文重点</b>、对选择不敏感：可用 vecset 模型产粗网格抽索引，也可用 TRELLIS 式 dense voxel DiT 直接预测占据 patch 集。</li>
+        </ul>
+        <div class="summary-box" style="margin-top:12px"><b>代价转移：</b>取消 VAE 把瓶颈从「表示保真度」搬到了「稀疏支撑 S 是否找对」。§6 的第一条 limitation 正是这个新单点依赖，Figure 13 给了失效样例。</div>
+      </div>
+    </div>
+
+    <h3 class="block-title c-indigo">3.2 · 双粒度 DiT 与架构总览</h3>
+    <div class="svg-card">
+      <svg viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="双粒度 DiT 与三个互补几何信号">
+        <rect x="12" y="10" width="152" height="52" rx="9" fill="#eef4ff" stroke="#bfd4fb"/>
+        <text x="88" y="32" font-size="12" font-weight="700" text-anchor="middle" fill="#1d4ed8" font-family="Segoe UI,PingFang SC,sans-serif">输入图像</text>
+        <text x="88" y="49" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">DINOv2-Large · 1022²</text>
+
+        <rect x="12" y="82" width="152" height="52" rx="9" fill="#eef4ff" stroke="#bfd4fb"/>
+        <text x="88" y="104" font-size="12" font-weight="700" text-anchor="middle" fill="#1d4ed8" font-family="Segoe UI,PingFang SC,sans-serif">表面 patch 索引 S</text>
+        <text x="88" y="121" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">第一阶段 coarse mesh</text>
+
+        <rect x="12" y="154" width="152" height="52" rx="9" fill="#f8fafc" stroke="#cbd5e1"/>
+        <text x="88" y="176" font-size="12" font-weight="700" text-anchor="middle" fill="#1a2332" font-family="Segoe UI,PingFang SC,sans-serif">加噪 patch SDF xₜ</text>
+        <text x="88" y="193" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">t 嵌入 → AdaLN</text>
+
+        <rect x="204" y="56" width="212" height="104" rx="10" fill="#2563eb" stroke="#1d4ed8"/>
+        <text x="310" y="82" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff" font-family="Segoe UI,PingFang SC,sans-serif">Patch-Level DiT</text>
+        <text x="310" y="102" font-size="10.8" text-anchor="middle" fill="#dbeafe" font-family="Segoe UI,PingFang SC,sans-serif">17 blocks · hidden 1536 · 16 heads</text>
+        <text x="310" y="120" font-size="10.8" text-anchor="middle" fill="#dbeafe" font-family="Segoe UI,PingFang SC,sans-serif">self-attn（3D shifted window）+ image cross-attn</text>
+        <text x="310" y="140" font-size="10.8" font-weight="700" text-anchor="middle" fill="#ffffff" font-family="Segoe UI,PingFang SC,sans-serif">输出 sₚ ∈ R^(L×Dₚ)：全局语义与布局</text>
+
+        <rect x="204" y="184" width="212" height="92" rx="10" fill="#e0f2f1" stroke="#5eb9ae"/>
+        <text x="310" y="208" font-size="13" font-weight="700" text-anchor="middle" fill="#0f766e" font-family="Segoe UI,PingFang SC,sans-serif">Voxel-Level DiT（轻量）</text>
+        <text x="310" y="228" font-size="10.8" text-anchor="middle" fill="#115e56" font-family="Segoe UI,PingFang SC,sans-serif">2 blocks · Dᵥ = 8 · sₚ → 逐 voxel AdaLN</text>
+        <text x="310" y="246" font-size="10.8" text-anchor="middle" fill="#115e56" font-family="Segoe UI,PingFang SC,sans-serif">Aggregation → SelfAttn → Expansion</text>
+        <text x="310" y="264" font-size="10.8" font-weight="700" text-anchor="middle" fill="#0f766e" font-family="Segoe UI,PingFang SC,sans-serif">恢复 patch 内高频 SDF 变化</text>
+
+        <path d="M164 36 L200 100" stroke="#2563eb" stroke-width="1.6" fill="none"/><path d="M195 94 L201 101 L193 98 Z" fill="#2563eb"/>
+        <path d="M164 108 L200 108" stroke="#8494a9" stroke-width="1.6"/><path d="M195 103 L201 108 L195 113 Z" fill="#8494a9"/>
+        <path d="M164 180 L200 130" stroke="#8494a9" stroke-width="1.6" fill="none"/><path d="M194 128 L201 129 L197 136 Z" fill="#8494a9"/>
+        <path d="M310 160 L310 180" stroke="#0d9488" stroke-width="1.8"/><path d="M305 175 L310 181 L315 175 Z" fill="#0d9488"/>
+        <text x="420" y="176" font-size="10.5" fill="#0d9488" font-family="Segoe UI,PingFang SC,sans-serif">sₚ 调制每个 voxel token（每层 6 组 AdaLN 参数）</text>
+
+        <rect x="452" y="46" width="216" height="62" rx="9" fill="#fff4e0" stroke="#f0cd93"/>
+        <text x="560" y="68" font-size="12" font-weight="700" text-anchor="middle" fill="#b45309" font-family="Segoe UI,PingFang SC,sans-serif">① IMR 隐式流形正则</text>
+        <text x="560" y="88" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">邻体素离散 Lipschitz → 治孔洞</text>
+
+        <rect x="452" y="120" width="216" height="62" rx="9" fill="#e4f7ec" stroke="#a7ddba"/>
+        <text x="560" y="142" font-size="12" font-weight="700" text-anchor="middle" fill="#15803d" font-family="Segoe UI,PingFang SC,sans-serif">② 渲染法线监督 L_geo</text>
+        <text x="560" y="162" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">MC → Nvdiffrast，梯度直达 SDF</text>
+
+        <rect x="452" y="194" width="216" height="62" rx="9" fill="#e3dcfb" stroke="#c4b5fd"/>
+        <text x="560" y="216" font-size="12" font-weight="700" text-anchor="middle" fill="#6d28d9" font-family="Segoe UI,PingFang SC,sans-serif">③ 相机预测分支</text>
+        <text x="560" y="236" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">q_cam → sₚ → 图像 token，回归 κ</text>
+
+        <path d="M416 108 L448 77" stroke="#ea8a3c" stroke-width="1.5" fill="none"/><path d="M443 75 L449 76 L445 82 Z" fill="#ea8a3c"/>
+        <path d="M416 140 L448 150" stroke="#16a34a" stroke-width="1.5" fill="none"/><path d="M443 147 L449 151 L443 154 Z" fill="#16a34a"/>
+        <path d="M416 140 L448 215" stroke="#8b5cf6" stroke-width="1.5" fill="none"/><path d="M443 209 L449 216 L443 217 Z" fill="#8b5cf6"/>
+
+        <rect x="204" y="280" width="464" height="18" rx="6" fill="#f8fafc" stroke="#e3e9f2"/>
+        <text x="436" y="293" font-size="10.5" text-anchor="middle" fill="#4b5a6e" font-family="Segoe UI,PingFang SC,sans-serif">L = L_fm + λ_imr·L_imr + λ_geo·L_geo + λ_cam·L_cam　（1e-5 / 1.0 / 5e-2）</text>
+      </svg>
+      <div class="svg-cap">图 2（本站重绘，非论文原图）：对照论文 Figure 2（框架）与 Figure 3（双粒度块结构）合并绘制，右侧三色块对应 §3.3–3.5 的三个互补信号。</div>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <div class="method-card">
+        <h4>Patch-Level DiT <span class="cls">GLOBAL</span></h4>
+        <p class="tagline">Nₚ = 17 blocks，hidden 1536，16 attention heads</p>
+        <p>AdaLN 用 timestep 嵌入预测 (γ₁ᵖ, β₁ᵖ, α₁ᵖ, γ₂ᵖ, β₂ᵖ, α₂ᵖ) 调制 patch token；cross-attention 吃 DINOv2-Large 图像条件，self-attention 建模 patch 间全局结构。所有 self-attention 用<b>3D shifted-window attention</b>：窗口设为 patch 网格每轴分辨率的一半，隔层平移半个窗口交换跨窗信息，避开全局注意力。</p>
+      </div>
+      <div class="method-card hl">
+        <h4>Voxel-Level DiT <span class="cls">LOCAL ★</span></h4>
+        <p class="tagline">2 blocks，Dᵥ = 8；聚合—注意力—展开</p>
+        <p>输入 X<sub>v</sub> ∈ R<sup>L×p³×1</sup> 展成 L·p³ 个 voxel token，线性投到 D<sub>v</sub>。每个 block 由 s<sub>p</sub> 经线性层生成 m<sup>(l)</sup> ∈ R<sup>L×(p³·6D<sub>v</sub>)</sup>，<b>给 patch 内每个 voxel token 逐层调制</b>，而不是只给一个粗条件向量。为省注意力，先把 p³ 个 voxel token 聚合为一个 R<sup>Dₚ</sup> 的紧凑 token 做跨 patch self-attn，再展开回 R<sup>p³D<sub>v</sub></sup>。A<sub>agg</sub> / A<sub>exp</sub> 都只是线性层 + bias + 激活。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-teal">渐进式训练日程与算力账单</h3>
+    <div class="grid2">
+      <div>
+        <div class="sub-h"><span class="t">TABLE 1</span>渐进式训练：256³ → 1536³</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>分辨率</th><th>Learning rate</th><th>Batch size</th><th>Training Steps</th></tr></thead>
+          <tbody>
+            <tr><td>256³</td><td class="num">1e-4</td><td class="num">8 × 16</td><td class="num">400K</td></tr>
+            <tr><td>512³</td><td class="num">1e-4</td><td class="num">4 × 16</td><td class="num">50K</td></tr>
+            <tr><td>1024³</td><td class="num">5e-5</td><td class="num">1 × 16</td><td class="num">50K</td></tr>
+            <tr class="ours"><td>1536³</td><td class="num">5e-5</td><td class="num">1 × 16</td><td class="num">10K</td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">§5.2：16 × NVIDIA A800，AdamW + bfloat16，gradient checkpointing + FSDP2。90% 以上的训练步数花在 256³，最高分辨率只微调 10K 步。</div>
+      </div>
+      <div>
+        <div class="sub-h"><span class="t">TABLE 8</span>计算成本（附录 A，单张 A800）</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Res.</th><th>Patch</th><th>Avg. Patch Tokens</th><th>Memory (MB)</th><th>Time/step (s)</th></tr></thead>
+          <tbody>
+            <tr><td>256³</td><td class="num">4</td><td class="num">7,980</td><td class="num">4,386</td><td class="num">0.31</td></tr>
+            <tr><td>256³</td><td class="num">8</td><td class="num">1,629</td><td class="num">3,716</td><td class="num">0.12</td></tr>
+            <tr><td>256³</td><td class="num">12</td><td class="num">721</td><td class="num">3,798</td><td class="num">0.12</td></tr>
+            <tr><td>512³</td><td class="num">4</td><td class="num">35,576</td><td class="num">8,082</td><td class="num">1.55</td></tr>
+            <tr><td>512³</td><td class="num">8</td><td class="num">7,340</td><td class="num">5,716</td><td class="num">0.37</td></tr>
+            <tr><td>512³</td><td class="num">12</td><td class="num">2,986</td><td class="num">5,080</td><td class="num">0.25</td></tr>
+            <tr><td>1024³</td><td class="num">4</td><td class="num">153,606</td><td class="num">21,490</td><td class="num">12.72</td></tr>
+            <tr><td>1024³</td><td class="num">8</td><td class="num">32,536</td><td class="num">13,312</td><td class="num">1.82</td></tr>
+            <tr><td>1024³</td><td class="num">12</td><td class="num">13,422</td><td class="num">10,620</td><td class="num">1.09</td></tr>
+            <tr><td>1536³</td><td class="num">4</td><td class="num">353,637</td><td class="num">45,128</td><td class="num">53.76</td></tr>
+            <tr class="ours"><td>1536³</td><td class="num">8</td><td class="num">76,435</td><td class="num">24,174</td><td class="num">4.64</td></tr>
+            <tr><td>1536³</td><td class="num">12</td><td class="num">31,473</td><td class="num">19,450</td><td class="num">2.59</td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">成本随 <b>active patch token 数</b> 增长，而非直接随 R³；这正是「表面稀疏 patch」这一层抽象换来的东西。</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div class="sub-h"><span class="t">CHART</span>默认 p=8 下，四个分辨率的显存与单步耗时</div>
+      <div class="chart-box"><canvas id="c1"></canvas></div>
+      <div class="chart-note">数据取自 Table 8 的 p=8 行。15 步 flow matching 采样（§5.2）意味着 1536³ / p=8 单步 4.64 s 约对应 70 s 量级的生成时间，论文未给端到端秒数，这里只是量级换算，不是官方数字。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ④ 三个几何信号 -->
+<section id="signals" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 04 · THREE GEOMETRIC SIGNALS</div>
+      <h2>把 VAE 白送的东西，一件件补回来</h2>
+      <p>§3.3–3.5 是同一条逻辑链：<b>取消解码器 ⇒ 失去流形先验</b>（IMR 补）、<b>输出已是 SDF ⇒ 可以直接在几何空间监督</b>（法线损失）、<b>要让生成结果对齐条件图 ⇒ 显式预测相机</b>（辅助分支）。总目标见式 (13)。</p>
+    </div>
+
+    <div class="grid3">
+      <div class="method-card hl">
+        <h4>① IMR <span class="cls">§3.3</span></h4>
+        <p class="tagline">离散 Lipschitz 约束，不是 Eikonal</p>
+        <p>设 η 为一个体素的物理长度，N 为沿三个网格轴的相邻体素对。合法 TSDF 场在相邻体素间变化不应超过一个体素长度，于是只惩罚<b>超过 η 的突变</b>：</p>
+        <div class="eq" style="font-size:13.5px">L<sub>imr</sub> = (1/|N|) Σ<sub>(i,j)∈N</sub> [ |X̂<sub>i</sub> − X̂<sub>j</sub>| − η ]<sub>+</sub>²</div>
+        <p class="cons">为什么不用 Eikonal：DiT 已被 GT TSDF 直接监督，而 Eikonal 在任意空间点强制单位 2-范数梯度，与经验 TSDF 分布冲突，会让优化不稳甚至训练崩溃。</p>
+        <p class="pros">不直接约束网格拓扑，而是正则化「隐式定义曲面流形」的局部 TSDF 场。</p>
+      </div>
+      <div class="method-card">
+        <h4>② 原生几何优化 <span class="cls">§3.4</span></h4>
+        <p class="tagline">MC → 法线渲染 → L₁</p>
+        <p>随机采相机 π，用<b>可微稀疏 Marching Cubes</b> 从预测网格抽面，Nvdiffrast 渲染法线图，与同相机下的 GT 网格法线图比：</p>
+        <div class="eq" style="font-size:13.5px">M̂ = MC(x̂<sub>0</sub>), &nbsp; N̂<sub>π</sub> = R<sub>n</sub>(M̂, π)<br>L<sub>geo</sub> = ‖N̂<sub>π</sub> − N<sub>π</sub><sup>gt</sup>‖<sub>1</sub></div>
+        <p>梯度经抽取出来的曲面回传到原生 SDF 预测，<b>监督落在生成后的表面上而不是压缩代理上</b>。法线图渲染分辨率 1024。</p>
+      </div>
+      <div class="method-card">
+        <h4>③ 相机预测分支 <span class="cls">§3.5</span></h4>
+        <p class="tagline">object-centric look-at，7 维向量</p>
+        <p>可学习 q<sub>cam</sub> 先 cross-attend 到 s<sub>p</sub>，再 cross-attend 到 DINOv2 图像 token z，MLP 回归：</p>
+        <div class="eq" style="font-size:13.5px">κ = (sin θ, cos θ, φ, ρ, ψ, c<sub>x</sub>, c<sub>y</sub>)<br>ρ = log d, &nbsp; ψ = log tan fov<br>L<sub>cam</sub> = ‖κ̂ − κ<sub>gt</sub>‖<sub>1</sub></div>
+        <p>θ/φ 方位角与俯仰角、ρ 对数距离、ψ 对数视场、(c<sub>x</sub>,c<sub>y</sub>) 主点偏移，全部归一化到 [−1,1]。<b>辅助任务</b>：逼 DiT 学图像观测到 3D 形状的映射。</p>
+      </div>
+    </div>
+
+    <div class="eq" style="margin-top:18px"><b>式 (13) 总目标：</b> &nbsp; L = L<sub>fm</sub> + λ<sub>imr</sub> L<sub>imr</sub> + λ<sub>geo</sub> L<sub>geo</sub> + λ<sub>cam</sub> L<sub>cam</sub> &nbsp; <span class="cmt">λ 分别取 1×10⁻⁵ / 1.0 / 5×10⁻²</span></div>
+
+    <h3 class="block-title c-orange">IMR 的真实效果：边界边，而不是 FID</h3>
+    <div class="grid2">
+      <div>
+        <div class="sub-h"><span class="t">TABLE 5</span>Effect of IMR on boundary artifacts</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Resolution</th><th>Method</th><th>Avg. boundary-edge count ↓</th></tr></thead>
+          <tbody>
+            <tr><td>256³</td><td>w/o IMR</td><td class="num">2,462</td></tr>
+            <tr class="ours"><td>256³</td><td>w/ IMR</td><td class="num">196</td></tr>
+            <tr><td>1024³</td><td>w/o IMR</td><td class="num">25,353</td></tr>
+            <tr class="ours"><td>1024³</td><td>w/ IMR</td><td class="num">898</td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">边界边数越少 = 开放边界越少。分辨率越高，没有 IMR 时孔洞越多（25,353 vs 2,462，约 10×），IMR 的收益也越大（28.2× vs 12.6×）。</div>
+      </div>
+      <div class="card">
+        <div class="sub-h"><span class="t">CHART</span>边界边数量（对数刻度直觉）</div>
+        <div class="chart-box"><canvas id="c2"></canvas></div>
+        <div class="chart-note">左轴为线性刻度，因此 1024³ w/o IMR 的柱子会明显压过其余三项；这正是论文想强调的「高分辨率下没有流形先验会崩」。</div>
+      </div>
+    </div>
+    <div class="callout warn">⚠️ <b>别把 IMR 当成水密性的完整解：</b>§5.5 明确写，IMR 大幅减少孔洞之后，<b>仍需标准后处理补洞（hole filling）</b>才能得到水密网格；Figure 4 的示意也是「更连贯的 TSDF 场 → 更少开放边界」，而不是拓扑保证。式 (7) 只惩罚 |ΔSDF| > η 的突变，合法局部变化完全不受约束。</div>
+  </div>
+</section>
+
+<!-- ⑤ 生成式重建 -->
+<section id="recon">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 05 · GENERATIVE RECONSTRUCTION ★</div>
+      <h2>法线图不是用来做 2D 编辑的，而是直接改 SDF 体素</h2>
+      <p>§4 把生成器改造成重建先验：DiT 每步同时给出干净 SDF 网格 x̂₀ 与条件图相机 κ̂，于是可以抽网格、渲染、和预训练法线预测结果比对，并把梯度直接写回 SDF 零水平集。这是「输出即几何」这项设计最直接的兑现。</p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="sub-h"><span class="t">§4.1–4.2</span>观测线索与相机校准</div>
+        <p style="font-size:13.6px;color:var(--ink2)">用 <b>Lotus-2</b> 之类预训练法线预测器从输入图 I 得 N<sub>I</sub> = Φ<sub>n</sub>(I)，另取前景 mask M<sub>I</sub>。相机分支的估计虽可靠，方位角/俯仰/距离/视场/主点的微小误差都会让渲染法线与输入错位；<b>先在 mask 上做局部校准，且只改相机不改几何</b>：</p>
+        <div class="eq" style="font-size:13.5px">L<sub>mask</sub>(κ) = ‖R<sub>m</sub>(MC(x̂<sub>0</sub>), κ) − M<sub>I</sub>‖<sub>2</sub>²<br>κ★ ← 以 κ̂ 为初值对 κ 做梯度下降，K<sub>cam</sub> = 50 步</div>
+        <p style="font-size:13.6px;color:var(--ink2)">mask 对局部法线歧义更鲁棒，论文称这一步是 <b>local calibration 而非 full pose search</b>，约 50 次迭代即收敛。</p>
+      </div>
+      <div class="card hl" style="border-color:#bfd4fb">
+        <div class="sub-h"><span class="t">§4.2 ★</span>法线引导的 SDF 精化</div>
+        <p style="font-size:13.6px;color:var(--ink2)">在校准后的 κ★ 下，把当前 SDF 抽成网格渲染法线，与输入法线在前景 mask 内比较，再对 SDF 网格本身做梯度下降：</p>
+        <div class="eq" style="font-size:13.5px">L<sub>rec</sub>(x) = ‖M<sub>I</sub> ⊙ (R<sub>n</sub>(MC(x), κ★) − N<sub>I</sub>)‖<sub>1</sub><br>x<sup>r+1</sup> = x<sup>r</sup> − α<sub>x</sub> ∇<sub>xʳ</sub> L<sub>rec</sub>(x<sup>r</sup>), &nbsp; K<sub>sdf</sub> = 100 步</div>
+        <p style="font-size:13.6px;color:var(--ink2)">mask 挡掉背景像素，法线损失只关心<b>可见表面朝向</b>而非颜色纹理。因为优化变量是 raw SDF，梯度直接改变将被抽取为零水平集的位置——与「更新一个抽象 latent code、几何效果取决于解码器」完全不同。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-indigo">§4.3 · 与采样轨迹交错，而不是生成完再修</h3>
+    <div class="grid2">
+      <div>
+        <div class="eq" style="font-size:13.8px">仅在 <b>t &lt; t₁ = 0.8</b> 的窗口施加重建引导<br>x★<sub>0</sub> = 精化后的 SDF（引导窗口内）或 x̂<sub>0</sub>（其余步）<br>x<sub>t_next</sub> = t_next · x★<sub>0</sub> + (1 − t_next) · ε
+        </div>
+        <p style="font-size:13.6px;color:var(--ink2)">用与 flow matching 相同的线性 schedule <b>重新加噪</b>再送回采样器，把「观测驱动的修正」与「学到的形状先验」耦合起来：早期法线损失把可见面拉向输入图，后续 DiT 步继续把样本投影回学到的分布，并补完不可见区域。论文强调这<b>不会把推理变成无约束的逐样本拟合</b>。</p>
+        <div class="callout ok">✅ <b>多视图扩展（§5.4）：</b>把所有视角的 DINOv2 图像 token 拼接后经<b>同一套 cross-attention</b> 注入，只微调 20K 步；推理时用 TRELLIS MultiDiffusion 管线生成的网格取表面 patch 索引，在 Tanks and Temples 场景上做定性对比（Figure 9）。</div>
+      </div>
+      <div>
+        <div class="sub-h"><span class="t">ALGORITHM 1</span>采样流程（本站按算法 1 复述）</div>
+        <div class="algo">
+          <div class="step"><span class="no">0</span><div>估计 N<sub>I</sub> ← Φ<sub>n</sub>(I)；从高斯噪声初始化采样状态 x<sub>t</sub>；κ★、x★<sub>0</sub> 置空。</div></div>
+          <div class="step"><span class="no">1</span><div>每个采样步用 DiT 估计 <b>(x̂<sub>0</sub>, κ̂) ← f<sub>θ</sub>(x<sub>t</sub>, t, I)</b>。</div></div>
+          <div class="step"><span class="no">2</span><div>若 t &lt; t₁ 且 κ★ 为空：以 κ̂ 为初值，用 L<sub>mask</sub> 做 K<sub>cam</sub> 步相机校准并<b>只校准一次</b>。</div></div>
+          <div class="step"><span class="no">3</span><div>若 t &lt; t₁：从 x̂<sub>0</sub> 起，在 κ★ 下做 K<sub>sdf</sub> 步 L<sub>rec</sub> 精化；否则直接 x★<sub>0</sub> ← x̂<sub>0</sub>。</div></div>
+          <div class="step"><span class="no">4</span><div>按同一线性 schedule <b>重新加噪</b>得到 x<sub>t_next</sub>，进入下一步；返回最后的 x★<sub>0</sub>。</div></div>
+        </div>
+        <div class="chart-note">对应论文 p.10 Algorithm 1 与式 (14)–(18)、Figure 5 生成式重建总览。相机只在首次进入引导窗口时校准，因为 DiT 估计已足够接近。</div>
+      </div>
+    </div>
+
+    <div class="callout">🧭 <b>与本站另一条调研线的接口：</b>本站近期在追「用 normal / position 图做 2D 图像视角编辑」（见<a href="../native-3d-texture/index.html">原生 3D 纹理生成研究资料</a>与合集页 11 月趋势）。那类工作把法线/深度当作<b>条件注入 2D 图像编辑器</b>；Direct3D-V3 是镜像的一条：法线图作为<b>观测目标</b>，经可微渲染把梯度写回 3D 体素。两者共用「几何信号 → 2D 监督」的契约，但优化变量一个在图像 latent、一个在 SDF 域；后者的前提是「生成器输出本身即几何」。</div>
+  </div>
+</section>
+
+<!-- ⑥ 主实验 -->
+<section id="exp" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 06 · EXPERIMENTS</div>
+      <h2>评测协议、SOTA 对比与生成式重建</h2>
+      <p>§5.1 先坦白了一个限制：102 张测试图（真实照片 / 网络图 / AI 生成图）<b>没有 GT 3D</b>，因此只能用 Uni3D / ULIP-2 的图文-形状特征一致性；几何精度靠 Normal-FID 消融、1–5 分用户研究与 GSO 重建指标分开评。</p>
+    </div>
+
+    <div class="grid4">
+      <div class="method-card"><h4>训练数据</h4><p class="tagline">Objaverse-XL 高质量子集</p><p><b>320K</b> 网格；数据可扩展性实验另加约 <b>200K</b> 私有网格（记为 Ours*）。每个网格渲染 <b>16 张 RGB + 16 张法线图</b>作条件图，视角、光照、焦距随机化。</p></div>
+      <div class="method-card"><h4>图生 3D 评测</h4><p class="tagline">102 张输入图，无 GT 3D</p><p><b>Uni3D</b> 与 <b>ULIP-2</b> 比较输入图特征与生成形状特征；另做 <b>1–5 分用户研究</b>（几何质量、图文-几何一致性两项）。</p></div>
+      <div class="method-card"><h4>消融评测</h4><p class="tagline">held-out Objaverse-XL，与训练集不重叠</p><p><b>Normal-FID</b>：同一组相机下渲染生成/GT 网格法线图，算法线渲染版 FID。默认在 <b>256³</b> 做以省算力；patch 索引默认直接从 GT 网格抽，避免引入第一阶段误差。</p></div>
+      <div class="method-card hl"><h4>生成式重建</h4><p class="tagline">GSO（Google Scanned Objects）</p><p><b>CD ↓ / F1@0.95 ↑ / F1@0.99 ↑ / Volume IoU ↑</b>。论文指出 GSO 多是简单扫描物体，因此额外用 AI 生成图与社区图做定性比较。</p></div>
+    </div>
+
+    <h3 class="block-title">5.3 · 图生 3D 定量与用户研究</h3>
+    <div class="grid2">
+      <div>
+        <div class="sub-h"><span class="t">TABLE 2</span>Uni3D / ULIP-2（越高越好）</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Method</th><th>Uni3D ↑</th><th>ULIP-2 ↑</th></tr></thead>
+          <tbody>
+            <tr><td>Michelangelo</td><td class="num">0.3404</td><td class="num">0.3605</td></tr>
+            <tr><td>Hunyuan3D 2.1</td><td class="num">0.4187</td><td class="num">0.4424</td></tr>
+            <tr><td>Direct3D-S2</td><td class="num">0.4190</td><td class="num">0.4485</td></tr>
+            <tr><td>UltraShape</td><td class="num">0.4185</td><td class="num">0.4510</td></tr>
+            <tr><td>TRELLIS2</td><td class="num">0.4172</td><td class="num">0.4405</td></tr>
+            <tr class="ours"><td>Ours</td><td class="num">0.4198</td><td class="num">0.4535</td></tr>
+            <tr class="ours"><td>Ours*（+200K 私有网格）</td><td class="num">0.4224</td><td class="num">0.4547</td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">Ours* 表示公开训练数据之外再加约 200K 私有网格。所有指标越高越好，加粗为最优；两项最优都由 Ours* 取得，但公开数据版与次优的差距只有 0.0008 / 0.0025。</div>
+        <div class="card" style="margin-top:14px"><div class="chart-box" style="height:290px"><canvas id="c3"></canvas></div><div class="chart-note">纵轴截断到 0.33–0.47 才看得出差异；这也说明两个指标对几何细节并不敏感。</div></div>
+      </div>
+      <div>
+        <div class="sub-h"><span class="t">FIGURE 6</span>用户研究均分（1–5）</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Method</th><th>Geometric Quality ↑</th><th>Image-Geometry Consistency ↑</th></tr></thead>
+          <tbody>
+            <tr><td>Hunyuan3D 2.1</td><td class="num">1.76</td><td class="num">2.04</td></tr>
+            <tr><td>Direct3D-S2</td><td class="num">2.60</td><td class="num">2.34</td></tr>
+            <tr><td>UltraShape</td><td class="num">3.05</td><td class="num">3.01</td></tr>
+            <tr><td>TRELLIS2</td><td class="num">3.81</td><td class="num">3.65</td></tr>
+            <tr class="ours"><td>Ours</td><td class="num">4.66</td><td class="num">4.43</td></tr>
+          </tbody>
+        </table></div>
+        <div class="card" style="margin-top:14px"><div class="chart-box" style="height:290px"><canvas id="c4"></canvas></div><div class="chart-note">数值按 Figure 6 柱顶标注逐组读取；两项上 Ours 均为最高，且几何质量的分差（4.66 vs 3.81 = +0.85）远大于语义指标的 0.0008。</div></div>
+      </div>
+    </div>
+
+    <div class="cmp">
+      <div><div class="who">Hunyuan3D 2.1</div><div class="act">粗形稳、细节被抹平</div><div class="d">头发、胡须、饰物等高频区域容易变光滑</div></div>
+      <div><div class="who">Direct3D-S2</div><div class="act">细节多但组织性差</div><div class="d">表面纹样杂乱，密集结构或歧义轮廓时会漂离条件图</div></div>
+      <div><div class="who">UltraShape</div><div class="act">轮廓跟得准</div><div class="d">薄部件与高频表面纹样上仍有可见精度天花板</div></div>
+      <div class="hl"><div class="who">TRELLIS2</div><div class="act">唯一同达 1536³ 的对手</div><div class="d">细节明显优于低分辨率方法；但本文是纯 transformer，无需专门 sparse 3D conv 基础设施</div></div>
+    </div>
+    <div class="chart-note">§5.3 对 Figure 7 的文字结论：本文在第 1/5 例的头发胡须、第 2 例轮胎花纹、第 3 例面部细节、第 4 例船上绳索上保住更忠实且更规律的局部几何。附录 C 的 Figure 15 给了更多定性对比。</div>
+
+    <h3 class="block-title c-teal">5.4 · GSO 生成式重建</h3>
+    <div class="grid2">
+      <div>
+        <div class="sub-h"><span class="t">TABLE 3</span>CD / F1 / Volume IoU</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Method</th><th>CD ↓</th><th>F1<sub>0.95</sub> ↑</th><th>F1<sub>0.99</sub> ↑</th><th>Vol. IoU ↑</th></tr></thead>
+          <tbody>
+            <tr><td>TRELLIS</td><td class="num">0.0153</td><td class="num">0.9586</td><td class="num">0.5123</td><td class="num">0.3315</td></tr>
+            <tr><td>CUPID</td><td class="num">0.0141</td><td class="num">0.9550</td><td class="num">0.5728</td><td class="num">0.3744</td></tr>
+            <tr><td>ReconViaGen</td><td class="num">0.0194</td><td class="num">0.9239</td><td class="num">0.4585</td><td class="num">0.2830</td></tr>
+            <tr><td>TRELLIS2</td><td class="num">0.0147</td><td class="num">0.9510</td><td class="num">0.5934</td><td class="num"><b>0.3884</b></td></tr>
+            <tr class="ours"><td>Ours</td><td class="num"><b>0.0131</b></td><td class="num"><b>0.9600</b></td><td class="num"><b>0.6043</b></td><td class="num">0.3815</td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">论文原话：取得最好的 CD 与 F1，Volume IoU「competitive，slightly below TRELLIS2」。F1<sub>0.95</sub> 上 Ours 0.9600 vs TRELLIS 0.9586 只差 0.0014，属于同一档。</div>
+      </div>
+      <div class="card">
+        <div class="sub-h"><span class="t">CHART</span>CD（×1000）与 F1@0.99</div>
+        <div class="chart-box"><canvas id="c5"></canvas></div>
+        <div class="chart-note">双轴只做量级对照：CD 越低越好、F1 越高越好。Ours 在可见表面指标上双优，但 Vol. IoU 略输 TRELLIS2，见 §8 的机会点分析。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ⑦ 消融 -->
+<section id="abl">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 07 · ABLATIONS</div>
+      <h2>四步组件消融与三个「选谁」的决策</h2>
+      <p>§5.5 全部在 held-out Objaverse-XL 上做，默认 <b>256³</b>、surface patch 索引直接从 GT 网格抽（把第一阶段误差隔离掉），指标为 Normal-FID↓。Figure 10 / 11 / 12 分别是组件、相机分支、第一阶段索引来源的定性对照。</p>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <div class="sub-h"><span class="t">TABLE 4</span>核心组件逐步叠加</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Patch DiT</th><th>Voxel DiT</th><th>IMR</th><th>Normal Sup.</th><th>Normal-FID ↓</th></tr></thead>
+          <tbody>
+            <tr><td>✓</td><td>—</td><td>—</td><td>—</td><td class="num">92.96</td></tr>
+            <tr><td>✓</td><td>✓</td><td>—</td><td>—</td><td class="num">75.80</td></tr>
+            <tr><td>✓</td><td>✓</td><td>✓</td><td>—</td><td class="num">73.24</td></tr>
+            <tr class="ours"><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td class="num"><b>68.97</b></td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">最大单步增益来自 <b>Voxel-Level DiT（−17.16）</b>；法线监督 −4.27；IMR −2.56。只有 patch 级 DiT 时，SDF 值是 patch token 的通道，patch 内变化没有被显式建模。</div>
+        <div class="card" style="margin-top:14px"><div class="chart-box" style="height:290px"><canvas id="c6"></canvas></div></div>
+      </div>
+      <div>
+        <div class="sub-h"><span class="t">TABLE 6</span>patch size 的取舍</div>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Patch size</th><th>Normal-FID ↓</th><th>1536³ token 数</th><th>1536³ 每步 (s)</th></tr></thead>
+          <tbody>
+            <tr><td>p = 4</td><td class="num"><b>57.63</b></td><td class="num">353,637</td><td class="num">53.76</td></tr>
+            <tr class="ours"><td>p = 8（默认）</td><td class="num">68.97</td><td class="num">76,435</td><td class="num">4.64</td></tr>
+            <tr><td>p = 12</td><td class="num">76.21</td><td class="num">31,473</td><td class="num">2.59</td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">Normal-FID 列取自 Table 6（256³ 消融口径），后两列取自 Table 8（1536³ 单卡口径），<b>两列口径不同，只作趋势并置，不代表同一实验</b>。</div>
+        <div class="card" style="margin-top:14px"><div class="chart-box" style="height:290px"><canvas id="c7"></canvas></div></div>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:18px">
+      <div>
+        <h3 class="block-title c-purple" style="margin-top:0">相机分支（Figure 11）</h3>
+        <div class="method-card">
+          <p>没有相机分支时整体形状仍合理，但<b>条件视角下可见的几何会漂</b>，局部结构对不上输入图；加上分支后在训练期提供显式对齐信号，让 DiT 把图像观测与对应 3D 视点关联起来，同时不损失整体几何质量。论文对这一项<b>只给了定性图，没有定量表</b>——这是消融里证据最薄的一环。</p>
+        </div>
+      </div>
+      <div>
+        <h3 class="block-title c-green" style="margin-top:0">第一阶段索引来源（Figure 12 / Table 7）</h3>
+        <div class="table-scroll"><table>
+          <thead><tr><th>First stage（512³ 验证集）</th><th>Normal-FID ↓</th></tr></thead>
+          <tbody>
+            <tr><td>Dense latent-free DiT（直接预测 64³ dense voxel grid 的 patch 归属）</td><td class="num">80.61</td></tr>
+            <tr><td>Hunyuan3D 2.1</td><td class="num">80.43</td></tr>
+            <tr class="ours"><td>Ours（VecSet DiT 产粗网格再抽索引）</td><td class="num"><b>76.62</b></td></tr>
+          </tbody>
+        </table></div>
+        <div class="chart-note">三者相近说明第二阶段对索引来源<b>不敏感</b>，只要稀疏支撑合理；VecSet DiT 更灵活，因为它先出网格，可在任意分辨率抽 patch 索引。</div>
+      </div>
+    </div>
+
+    <div class="summary-box"><b>消融整体读法：</b>论文的四个组件各自解决不同性质的问题——Voxel DiT 管「细节有没有被建模」，IMR 管「网格有没有洞」，法线监督管「表面看起来对不对」，相机分支管「条件视角对不对得上」。把它们当成同一条 FID 曲线上的四个台阶会低估 IMR 与相机分支的作用，因为它们的主要收益分别落在拓扑有效性与视角对齐上。</div>
+  </div>
+</section>
+
+<!-- ⑧ 局限与机会 -->
+<section id="limits" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 08 · LIMITATIONS &amp; OPPORTUNITIES ★</div>
+      <h2>作者承认的两个缺口，与本站的方向接口</h2>
+      <p>§6 Conclusion and Limitations 只列了两条。技能里反复强调：<b>论文自述的 limitation / future work 是一线团队亲口承认的能力缺口</b>，与从文献统计出的空白互为供需两侧证据，含金量最高。</p>
+    </div>
+
+    <div class="grid2">
+      <div class="concl c-red">
+        <span class="n">LIMITATION 01 · 稀疏支撑的单点依赖</span>
+        <h4>第一阶段表面索引错了，法线引导会把网格改坏</h4>
+        <p>生成式重建依赖准确的 first-stage surface indices，它们定义 latent-free DiT 的稀疏 SDF 支撑。若支撑<b>漏掉图像里观测到的结构</b>或把 patch 放到不一致区域，测试时法线引导会在错误的支撑上过度更新原生 SDF，<b>薄结构与歧义轮廓附近尤其容易扭曲</b>。Figure 13 给了失效样例。作者给的改进方向：更强的相机估计、带不确定性估计的引导、更受约束的几何精化。</p>
+      </div>
+      <div class="concl c-orange">
+        <span class="n">LIMITATION 02 · 只有几何，没有外观 ★</span>
+        <h4>「原则上可给体素网格加 texture / material / PBR 通道」</h4>
+        <p>原文：Direct3D-V3 currently focuses on geometry only；原则上可超出 SDF 值，给体素网格<b>增加 texture、material 或 PBR 属性通道</b>。但要在原生空间联合建模几何与外观，需要额外设计来<b>稳住训练</b>、并<b>保持表面结构与材质信号的一致性</b>。作者把「统一的 latent-free 几何 + 外观生成」明确留给 future work。</p>
+      </div>
+    </div>
+
+    <div class="quote">「However, jointly modeling geometry and appearance in this native space will require additional design to keep training stable and to preserve consistency between surface structure and material signals. We leave this unified latent-free geometry and appearance generation setting for future work.」<span class="src">— §6 Limitations，论文 p.15，本站译为上文第 02 条</span></div>
+
+    <h3 class="block-title">这条 limitation 为什么正好落在本站主线上</h3>
+    <div class="grid3">
+      <div class="method-card hl">
+        <h4>供给侧 <span class="cls">METHOD</span></h4>
+        <p class="tagline">原生 3D 生成器愿意开放 voxel 通道</p>
+        <p>Direct3D-V3 证明了「不压缩的原生体素域」可以扩到 1536³ 并在几何上追平 SOTA；缺的只是<b>往同一网格里加材质/纹理通道且保持训练稳定</b>。这与本站追的「原生 3D 纹理生成」是同一个表示层问题，只是从 SDF 单通道变成多通道。</p>
+      </div>
+      <div class="method-card">
+        <h4>需求侧 <span class="cls">CHANNEL COVERAGE</span></h4>
+        <p class="tagline">glTF PBR 通道覆盖仍是大片空白</p>
+        <p><a href="../pbr-materials/index.html">PBR 材质专题</a>用 25 篇论文对 glTF 2.0 做覆盖检查：<b>9 个通道只覆盖 3 个</b>，透明相关的 transmission / ior / volume <b>零覆盖</b>；<a href="../transparent-materials/index.html">透明材质调研</a>则专门梳理表示形式。若把材质通道接进原生体素域，这些空白正是可写的目标。</p>
+      </div>
+      <div class="method-card">
+        <h4>对照侧 <span class="cls">ALTERNATIVE</span></h4>
+        <p class="tagline">别人怎么把观测钉到表面上</p>
+        <p><a href="../supra-tex/index.html">SUPRA-Tex</a> 把已对齐的 PBR 观测编码成同 latent 空间的 native observations；<a href="../texture-consolidation/index.html">Texture Consolidation</a> 用纯几何处理把多视图证据反投影、配准、缝合成纹理。前者给「观测编码」，后者给「证据融合」，都是原生体素多通道化时要回答的问题。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-teal">本站判断：四个可写机会点</h3>
+    <ol class="trends">
+      <li><b>材质通道与 SDF 的一致性契约。</b>作者点名的难点是「保持表面结构与材质信号的一致性」。由于几何由零水平集隐式定义，材质通道若按体素存，需要明确它与抽取后曲面/UV 的对应关系——这正是本站 <a href="../hktex/index.html">HKTex「取消 UV」</a>、<a href="../hunyuan3d-studio/index.html">Hunyuan3D Studio「语义化 UV」</a>与 <a href="../native-3d-texture/index.html">原生 3D 纹理生成研究资料</a>三条互斥路线的分歧点。</li>
+      <li><b>把 IMR 推广到多通道。</b>式 (7) 的离散 Lipschitz 约束只作用于标量 SDF；材质/法线/粗糙度通道在零水平集附近的合理跃变规律完全不同，直接套用会抹掉锐利材质边界。这是「额外设计稳定训练」最具体的一个子问题。</li>
+      <li><b>稀疏支撑的鲁棒性。</b>Limitation 01 与本站 11 月合集里 <a href="../3d-generation-2026/index.html">SpatialArena / WhoMoved-Bench 一类「几何基础模型可审计」工作</a>呼应：可以给第一阶段表面索引配不确定性估计，让法线引导按置信度加权，而不是在错误支撑上满幅更新。</li>
+      <li><b>评测要先补上材质维度。</b>本文用 Normal-FID 评几何、Uni3D/ULIP-2 评语义、用户研究评观感，却没有任何材质指标；<a href="../texture-consolidation/index.html">Texture Consolidation 的 Figure 16</a> 已证明 LPIPS/SSIM 会奖励鬼影、ECD 更可靠。原生体素多通道化若只沿用几何指标，会重演「看着对、通道不对」的问题。</li>
+    </ol>
+
+    <div class="callout warn">⚠️ <b>读法边界：</b>上面四条是本站把论文 limitation 与站内其它页结论连起来后的判断，不是论文提出的方案。论文只给了「更强相机估计 / 带不确定性的引导 / 更受约束的几何精化」与「统一 latent-free 几何+外观」两个方向。</div>
+  </div>
+</section>
+
+<!-- ⑨ 参数契约 -->
+<section id="spec">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 09 · REPRODUCTION CONTRACT</div>
+      <h2>训练—推理—评测参数清单</h2>
+      <p>把散落在 §5.2、§4、附录 A 的数字集中成一张表，便于与本站其它解读页做「训练—推理严格对齐」式核对。全部来自论文原文，本站只做归类。</p>
+    </div>
+
+    <div class="table-scroll"><table>
+      <thead><tr><th>类别</th><th>项</th><th>值</th><th>出处</th></tr></thead>
+      <tbody>
+        <tr><td>表示</td><td>生成状态</td><td>raw TSDF voxel grid，R×R×R×1；截断阈值 1/64</td><td>§3.1 / §5.2</td></tr>
+        <tr><td>表示</td><td>patch size</td><td>p = 8（默认）；p = 4 / 12 做消融</td><td>§5.2 / Table 6</td></tr>
+        <tr><td>第一阶段</td><td>surface patch 索引来源</td><td>按 Hunyuan3D 2.1 设置训练的 vecset DiT 产粗网格</td><td>§3.1 / §5.2</td></tr>
+        <tr><td>架构</td><td>Patch-Level DiT</td><td>17 blocks，hidden 1536，16 heads</td><td>§5.2</td></tr>
+        <tr><td>架构</td><td>Voxel-Level DiT</td><td>2 blocks，D<sub>v</sub> = 8</td><td>§5.2</td></tr>
+        <tr><td>架构</td><td>注意力</td><td>3D shifted-window attention，窗口 = patch 网格每轴分辨率的一半，隔层平移半窗</td><td>§5.2</td></tr>
+        <tr><td>条件</td><td>图像编码器</td><td>DINOv2-Large，输入分辨率 1022²</td><td>§5.2</td></tr>
+        <tr><td>目标</td><td>loss 权重</td><td>λ<sub>imr</sub> = 1×10⁻⁵，λ<sub>geo</sub> = 1.0，λ<sub>cam</sub> = 5×10⁻²</td><td>§5.2 / 式 (13)</td></tr>
+        <tr><td>监督</td><td>法线渲染</td><td>可微稀疏 Marching Cubes + Nvdiffrast，法线图 1024</td><td>§3.4 / §5.2</td></tr>
+        <tr><td>训练</td><td>硬件 / 优化器</td><td>16 × NVIDIA A800，AdamW，bfloat16，gradient checkpointing + FSDP2</td><td>§5.2</td></tr>
+        <tr><td>训练</td><td>数据</td><td>Objaverse-XL 高质量子集 320K 网格；每网格 16 RGB + 16 normal；Ours* 另加约 200K 私有网格</td><td>§5.1 / Table 2</td></tr>
+        <tr><td>训练</td><td>日程</td><td>256³ 400K → 512³ 50K → 1024³ 50K → 1536³ 10K 步</td><td>Table 1</td></tr>
+        <tr class="ours"><td>推理</td><td>采样</td><td>15 步 flow matching，CFG scale 4.0</td><td>§5.2</td></tr>
+        <tr><td>重建</td><td>法线预测器</td><td>Lotus-2；重建损失法线图 1024</td><td>§5.2</td></tr>
+        <tr><td>重建</td><td>优化预算</td><td>K<sub>cam</sub> = 50，K<sub>sdf</sub> = 100，引导阈值 t₁ = 0.8</td><td>§5.2 / §4.3</td></tr>
+        <tr><td>重建</td><td>多视图</td><td>拼接各视角 DINOv2 token 走同一 cross-attn，微调 20K 步；推理用 TRELLIS MultiDiffusion 网格取索引</td><td>§5.4</td></tr>
+        <tr><td>评测</td><td>图生 3D</td><td>102 张无 GT 3D 的输入图 → Uni3D / ULIP-2；1–5 分用户研究</td><td>§5.1 / Table 2 / Fig 6</td></tr>
+        <tr><td>评测</td><td>消融</td><td>held-out Objaverse-XL，Normal-FID↓，默认 256³，patch 索引取自 GT 网格</td><td>§5.1 / §5.5</td></tr>
+        <tr><td>评测</td><td>生成式重建</td><td>GSO：CD↓ / F1@0.95↑ / F1@0.99↑ / Volume IoU↑</td><td>§5.1 / Table 3</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout">📌 <b>相关页：</b>本站<a href="../3d-generation-2026/index.html"><b>2026 年 6 月以来 3D 生成论文速览</b></a>已把 Direct3D-V3 收入 2026-11 月面板的「文/图生 3D」方向；同月的 <a href="../trellis2/index.html">TRELLIS.2</a>（1536³ 结构化 O-Voxel latent）与 <a href="../hi3d3/index.html">Hi3D 3.0</a> 是本文最直接的两条对照线。<a href="../pbr-materials/index.html">PBR 材质生成专题</a>、<a href="../transparent-materials/index.html">透明材质调研</a>与<a href="../native-3d-texture/index.html">原生 3D 纹理生成研究资料</a>则对应 §6 第二条 limitation 指向的空白。</div>
+    <div class="summary-box"><b>核校说明：</b>本页所有数字、公式编号、表号与图号均按本地 PDF 原文（arXiv:2611.26511v1，18 页，含附录 A–C）逐项核校；共覆盖论文的 8 张表（Table 1–8）与 Figure 1–15 的文字描述。页面内的两张 SVG 是本站重绘的示意图，不是论文原图；图表由 Table / Figure 数据重绘。</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">3D-Research · Direct3D-V3 深度解读 · 更新于 2026-12-10 · <a href="../index.html">返回首页</a> · <a href="../3d-generation-2026/index.html">前沿合集</a></div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  var C = (typeof Chart === 'undefined') ? null : Chart;
+  var FF = '"Segoe UI","PingFang SC",system-ui,sans-serif';
+  var GRID = '#eef2f8';
+
+  function mkAxis(extra){
+    var a = {ticks:{font:{size:11,family:FF}}, grid:{color:GRID}};
+    if (extra) { for (var k in extra) { a[k] = extra[k]; } }
+    if (extra && extra.position === 'right' && !extra.grid) { a.grid = {display:false}; }
+    return a;
+  }
+
+  function opts(yLeft, yRight){
+    var s = {
+      x:{ticks:{font:{size:10.5,family:FF}, autoSkip:false, maxRotation:34, minRotation:0}, grid:{display:false}},
+      y:mkAxis(yLeft)
+    };
+    if (yRight) { s.y1 = mkAxis(yRight); }
+    return {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{labels:{font:{size:11,family:FF}, boxWidth:12, boxHeight:12, usePointStyle:true}},
+        tooltip:{titleFont:{size:12.5,family:FF}, bodyFont:{size:12,family:FF}}
+      },
+      scales:s
+    };
+  }
+
+  function build(id, type, data, yLeft, yRight){
+    var el = document.getElementById(id);
+    if (!el) return;
+    new C(el, {type:type, data:data, options:opts(yLeft, yRight)});
+  }
+
+  if (C) {
+    // c1: Table 8，p=8 下四个分辨率的显存与单步耗时
+    build('c1','bar',{
+      labels:['256³','512³','1024³','1536³'],
+      datasets:[
+        {label:'Memory (MB)', data:[3716,5716,13312,24174], backgroundColor:'#bfd4fb'},
+        {type:'line', label:'Time/step (s)', data:[0.12,0.37,1.82,4.64],
+         borderColor:'#2563eb', backgroundColor:'#2563eb', tension:.25, pointRadius:4, yAxisID:'y1'}
+      ]
+    }, {min:0, max:26000}, {position:'right', min:0, max:5});
+
+    // c2: Table 5，IMR 对边界边数的影响
+    build('c2','bar',{
+      labels:['256³','1024³'],
+      datasets:[
+        {label:'w/o IMR', data:[2462,25353], backgroundColor:'#f3b8ae'},
+        {label:'w/ IMR', data:[196,898], backgroundColor:'#0d9488'}
+      ]
+    }, {min:0, max:27000});
+
+    // c3: Table 2，Uni3D / ULIP-2
+    build('c3','bar',{
+      labels:['Michelangelo','HY3D 2.1','D3D-S2','UltraShape','TRELLIS2','Ours','Ours*'],
+      datasets:[
+        {label:'Uni3D ↑', data:[0.3404,0.4187,0.4190,0.4185,0.4172,0.4198,0.4224], backgroundColor:'#bfd4fb'},
+        {label:'ULIP-2 ↑', data:[0.3605,0.4424,0.4485,0.4510,0.4405,0.4535,0.4547], backgroundColor:'#2563eb'}
+      ]
+    }, {min:0.33, max:0.47});
+
+    // c4: Figure 6，用户研究
+    build('c4','bar',{
+      labels:['HY3D 2.1','D3D-S2','UltraShape','TRELLIS2','Ours'],
+      datasets:[
+        {label:'Geometric Quality ↑', data:[1.76,2.60,3.05,3.81,4.66], backgroundColor:'#2563eb'},
+        {label:'Image-Geometry Consistency ↑', data:[2.04,2.34,3.01,3.65,4.43], backgroundColor:'#8b5cf6'}
+      ]
+    }, {min:0, max:5});
+
+    // c5: Table 3，GSO 的 CD 与 F1@0.99
+    build('c5','bar',{
+      labels:['TRELLIS','CUPID','ReconViaGen','TRELLIS2','Ours'],
+      datasets:[
+        {label:'CD ×1000 ↓', data:[15.3,14.1,19.4,14.7,13.1],
+         backgroundColor:['#dce6f8','#dce6f8','#dce6f8','#bfd4fb','#2563eb']},
+        {type:'line', label:'F1@0.99 ↑', data:[0.5123,0.5728,0.4585,0.5934,0.6043],
+         borderColor:'#0d9488', backgroundColor:'#0d9488', tension:.25, pointRadius:4, yAxisID:'y1'}
+      ]
+    }, {min:10, max:21}, {position:'right', min:0.42, max:0.64});
+
+    // c6: Table 4，组件消融
+    build('c6','bar',{
+      labels:['Patch DiT','+ Voxel DiT','+ IMR','+ Normal Sup.'],
+      datasets:[{label:'Normal-FID ↓',
+        data:[92.96,75.80,73.24,68.97],
+        backgroundColor:['#dce6f8','#bfd4fb','#7ea6f2','#2563eb']}]
+    }, {min:60, max:100});
+
+    // c7: Table 6，patch size
+    build('c7','bar',{
+      labels:['p = 4','p = 8（默认）','p = 12'],
+      datasets:[{label:'Normal-FID ↓',
+        data:[57.63,68.97,76.21],
+        backgroundColor:['#16a34a','#2563eb','#ea8a3c']}]
+    }, {min:50, max:82});
+  } else {
+    document.querySelectorAll('.chart-box').forEach(function(box){
+      var tip = document.createElement('p');
+      tip.className = 'chart-note';
+      tip.textContent = '图表需要联网加载 Chart.js，当前离线。所有数据见上方表格。';
+      box.appendChild(tip);
+    });
+  }
+})();
+</script>
+</body>
+</html>

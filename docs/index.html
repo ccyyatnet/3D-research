@@ -167,17 +167,17 @@
 
     <div class="recent" aria-label="最新上线的单篇论文解读">
       <span class="recent-label">最新解读</span>
+      <a href="./direct3d-v3/index.html">Direct3D-V3 <small>12-10</small></a>
       <a href="./texture-consolidation/index.html">Texture Consolidation <small>11-03</small></a>
       <a href="./supra-tex/index.html">SUPRA-Tex <small>11-03</small></a>
-      <a href="./gate3dgen/index.html">Gate3DGen <small>11-03</small></a>
     </div>
 
     <details class="fold" id="topic-fold">
       <summary class="fold-sum">
         <span class="fold-ico">📚</span>
         <span class="fold-text">
-          <span class="fold-title">单篇论文深度解读 <span class="fold-num">16 篇</span></span>
-          <span class="fold-hint">Buffalo / TRELLIS.2 / Luce / GATOR / Hi3D 3.0 / Channel Match … 按上线时间排列，点此展开全部</span>
+          <span class="fold-title">单篇论文深度解读 <span class="fold-num">17 篇</span></span>
+          <span class="fold-hint">Buffalo / TRELLIS.2 / Luce / GATOR / Hi3D 3.0 / Channel Match / Direct3D-V3 … 按上线时间排列，点此展开全部</span>
         </span>
         <span class="fold-act"><span class="txt-c">展开 ▾</span><span class="txt-o">收起 ▴</span></span>
       </summary>
@@ -370,6 +370,18 @@
           <div><b>−13.0%</b>Instant3D LPIPS（0.192 → 0.167）</div>
           <div><b>6 / 6</b>LPIPS 与 ECD 全部第一</div>
           <div><b>0 参数</b>纯变分求解，无训练</div>
+        </div>
+        <div class="p-go">进入解读 →</div>
+      </a>
+
+      <a class="p-card" href="./direct3d-v3/index.html">
+        <div class="p-badges"><span class="p-badge b-survey">🔬 深度解读</span><span class="p-badge b-date">2026-12-10 上线</span></div>
+        <h3>Direct3D-V3：把 VAE 整层拆掉，在原生体素域直接去噪 SDF 网格</h3>
+        <p class="p-desc">arXiv:2611.26511 —— 论文指出 latent 路线有两条<b>设计 latent 修不掉</b>的内在缺陷：VAE 编码的信息瓶颈、重建与扩散的目标错配，于是直接取消 VAE，用 x₀-prediction flow matching 预测 <b>raw SDF voxel grid</b>。把 R³ 切成 p³ 非重叠 patch、只在表面邻近 patch 集合上扩散，patch 级 DiT 管全局语义、voxel 级 DiT 补高频；再用<b>离散 Lipschitz 的隐式流形正则</b>替回 VAE 曾白送的局部先验（Eikonal 与经验 TSDF 冲突会训练崩溃），并用可微 Marching Cubes + 渲染法线直接回传梯度到 SDF。代价是第一阶段表面索引成为新的单点依赖；作者在 §6 亲口把 texture / material / PBR 属性通道列为 <b>future work</b>。</p>
+        <div class="p-meta">
+          <div><b>4.66</b>几何质量用户研究（次优 3.81）</div>
+          <div><b>28.2×</b>IMR 边界边下降 @1024³</div>
+          <div><b>1536³</b>原生体素可训练分辨率</div>
         </div>
         <div class="p-go">进入解读 →</div>
       </a>
