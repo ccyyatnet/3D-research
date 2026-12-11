@@ -167,17 +167,17 @@
 
     <div class="recent" aria-label="最新上线的单篇论文解读">
       <span class="recent-label">最新解读</span>
+      <a href="./miku/index.html">MIKU <small>12-11</small></a>
       <a href="./direct3d-v3/index.html">Direct3D-V3 <small>12-10</small></a>
       <a href="./texture-consolidation/index.html">Texture Consolidation <small>11-03</small></a>
-      <a href="./supra-tex/index.html">SUPRA-Tex <small>11-03</small></a>
     </div>
 
     <details class="fold" id="topic-fold">
       <summary class="fold-sum">
         <span class="fold-ico">📚</span>
         <span class="fold-text">
-          <span class="fold-title">单篇论文深度解读 <span class="fold-num">17 篇</span></span>
-          <span class="fold-hint">Buffalo / TRELLIS.2 / Luce / GATOR / Hi3D 3.0 / Channel Match / Direct3D-V3 … 按上线时间排列，点此展开全部</span>
+          <span class="fold-title">单篇论文深度解读 <span class="fold-num">18 篇</span></span>
+          <span class="fold-hint">Buffalo / TRELLIS.2 / Luce / GATOR / Hi3D 3.0 / Channel Match / Direct3D-V3 / MIKU … 按上线时间排列，点此展开全部</span>
         </span>
         <span class="fold-act"><span class="txt-c">展开 ▾</span><span class="txt-o">收起 ▴</span></span>
       </summary>
@@ -382,6 +382,18 @@
           <div><b>4.66</b>几何质量用户研究（次优 3.81）</div>
           <div><b>28.2×</b>IMR 边界边下降 @1024³</div>
           <div><b>1536³</b>原生体素可训练分辨率</div>
+        </div>
+        <div class="p-go">进入解读 →</div>
+      </a>
+
+      <a class="p-card" href="./miku/index.html">
+        <div class="p-badges"><span class="p-badge b-survey">🔬 深度解读</span><span class="p-badge b-date">2026-12-11 上线</span></div>
+        <h3>MIKU：问题不在生成器，先把 PBR 定义统一再谈材质生成</h3>
+        <p class="p-desc">南京大学 × DreamTech × 北大 × 港大 · arXiv:2611.07354 · ACM TOG 45(6) Art. 181（SIGGRAPH Asia 2026）—— 论文把「PBR 生成不稳」的归因从模型侧搬到数据侧：<b>美术师定义的 MR 参数本身不唯一</b>，且大 MR 差异经渲染被压缩成极小图像差异，图像监督无力反推材质。做法是先立规格：<b>20 类语义材料 + 4 个金属子类</b>的经验 MR 参考区间、<b>90% 消色光</b>受控渲染、VLM+SAM3 迭代分割与仿射材质投影，把 260K 资产洗成约 20K 份自洽监督；再用 <b>FLUX.2 Klein base-9B + LoRA</b> 走「几何感知 albedo（1024²）→ 确定性 MR（512²）」两阶段。作者亲口承认只做到<b>相对物理一致性</b>，实测 SVBRDF 仍属 future work——与本站 PBR 通道覆盖、透明材质表示两条路线直接相接。</p>
+        <div class="p-meta">
+          <div><b>260K → 20K</b>统一规格后可用监督（7.7%）</div>
+          <div><b>121.25</b>Table 2 FID（次优 144.61）</div>
+          <div><b>4.51 / 5</b>用户研究 Quality（次优 2.93）</div>
         </div>
         <div class="p-go">进入解读 →</div>
       </a>

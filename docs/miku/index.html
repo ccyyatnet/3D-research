@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIKU 深度解读 · PBR 生成的不一致来自数据定义，不是模型 · 3D-Research</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#ffffff; --ink:#1a2332; --ink2:#4b5a6e; --ink3:#8494a9;
+    --line:#e3e9f2; --blue:#2563eb; --indigo:#6366f1; --orange:#ea8a3c; --teal:#0d9488;
+    --purple:#8b5cf6; --red:#dc4c4c; --green:#16a34a; --gold:#d97706;
+    --shadow:0 1px 3px rgba(20,40,80,.06),0 6px 18px rgba(20,40,80,.06);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.65}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+  nav{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:28px;height:56px}
+  nav .brand{font-weight:700;font-size:15px;white-space:nowrap;flex:none}
+  nav .brand span{color:var(--blue)}
+  nav .links{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+  nav .links a{padding:6px 14px;border-radius:8px;font-size:14px;color:var(--ink2);font-weight:500}
+  nav .links a:hover{background:#eef2fb;color:var(--blue);text-decoration:none}
+  .hero{padding:56px 0 40px;background:linear-gradient(180deg,#eaf1ff 0%,var(--bg) 100%)}
+  .hero .tag{display:inline-block;background:#dbe8ff;color:#1d4ed8;font-size:12.5px;font-weight:600;padding:4px 12px;border-radius:99px;margin-bottom:14px}
+  .hero h1{font-size:31px;line-height:1.32;letter-spacing:-.5px}
+  .hero h1 em{font-style:normal;color:var(--blue)}
+  .hero .sub{color:var(--ink2);font-size:15.5px;margin-top:10px;max-width:960px}
+  .hero .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
+  .hero .meta span.pill{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--ink2);box-shadow:var(--shadow)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:30px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow)}
+  .stat b{display:block;font-size:26px;color:var(--blue);letter-spacing:-.5px}
+  .stat span{font-size:13px;color:var(--ink3)}
+  section{padding:44px 0}
+  section.alt{background:#fbfcfe;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .sec-head{margin-bottom:26px}
+  .sec-head .kicker{font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--blue);text-transform:uppercase}
+  .sec-head h2{font-size:26px;margin-top:4px;letter-spacing:-.3px}
+  .sec-head p{color:var(--ink2);font-size:14.5px;margin-top:6px;max-width:920px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:22px}
+  h3.block-title{font-size:17px;margin:34px 0 14px;display:flex;align-items:center;gap:10px}
+  h3.block-title::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--blue)}
+  h3.block-title.c-indigo::before{background:var(--indigo)}
+  h3.block-title.c-orange::before{background:var(--orange)}
+  h3.block-title.c-teal::before{background:var(--teal)}
+  h3.block-title.c-purple::before{background:var(--purple)}
+  h3.block-title.c-red::before{background:var(--red)}
+  h3.block-title.c-green::before{background:var(--green)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .chart-box{position:relative;height:330px}
+  .chart-note{font-size:12.5px;color:var(--ink3);margin-top:10px}
+  .method-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow)}
+  .method-card h4{font-size:15.5px;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .method-card .cls{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;background:#dbeafe;color:#1d4ed8;flex-shrink:0}
+  .method-card .tagline{font-size:12.5px;color:var(--ink3);margin-bottom:8px}
+  .method-card p{font-size:13.5px;color:var(--ink2)}
+  .method-card .pros{font-size:12.5px;color:#15803d;margin-top:6px}
+  .method-card .cons{font-size:12.5px;color:#c2410c;margin-top:2px}
+  .method-card.hl{border-color:#bfd4fb;background:linear-gradient(180deg,#f3f7ff,#fff)}
+  table{width:100%;border-collapse:collapse;font-size:12.8px;background:var(--card)}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#eef4ff;color:var(--ink2);font-weight:700;font-size:12.5px;white-space:nowrap}
+  tr:hover td{background:#f8fbff}
+  tr.ours td{background:#e8f0fe;font-weight:600}
+  tr.ours:hover td{background:#dce9fd}
+  tr.dim td{color:var(--ink3)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+  .badge-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap}
+  .tag-good{background:#e4f7ec;color:#15803d}
+  .tag-bad{background:#ffe4e0;color:#c2410c}
+  .tag-mid{background:#fff4e0;color:#b45309}
+  .callout{background:linear-gradient(90deg,#eff5ff,#eef9ff);border:1px solid #d3e2fb;border-radius:12px;padding:16px 20px;font-size:14px;color:var(--ink2);margin-top:16px}
+  .callout b{color:var(--ink)}
+  .callout.warn{background:linear-gradient(90deg,#fff6ec,#fdf2f2);border-color:#f5d9c0}
+  .callout.ok{background:linear-gradient(90deg,#eefaf2,#f0f8ff);border-color:#c9e9d6}
+  .summary-box{background:#f3f7ff;border:1px solid #dbe8ff;border-radius:12px;padding:14px 18px;font-size:13.5px;color:var(--ink2);margin-top:16px}
+  .summary-box b{color:var(--ink)}
+  .sub-h{font-size:14.5px;font-weight:700;color:var(--ink);margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+  .sub-h .t{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;background:#dbeafe;color:#1d4ed8}
+  .svg-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+  .svg-card svg{display:block;max-width:100%;height:auto}
+  .svg-cap{font-size:12.5px;color:var(--ink3);margin-top:8px;text-align:center}
+  .eq{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:12px 0;font-family:"Cambria Math","Times New Roman",serif;font-size:14.5px;color:var(--ink);overflow-x:auto;line-height:2}
+  .eq .cmt{font-family:"Segoe UI","PingFang SC",sans-serif;color:var(--ink3);font-size:12.5px}
+  .concl{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow)}
+  .concl .n{display:inline-block;font-size:12px;font-weight:700;color:var(--blue);margin-bottom:6px}
+  .concl.c-red{border-left-color:var(--red)} .concl.c-red .n{color:var(--red)}
+  .concl.c-purple{border-left-color:var(--purple)} .concl.c-purple .n{color:var(--purple)}
+  .concl.c-green{border-left-color:var(--green)} .concl.c-green .n{color:var(--green)}
+  .concl.c-orange{border-left-color:var(--orange)} .concl.c-orange .n{color:var(--orange)}
+  .concl.c-teal{border-left-color:var(--teal)} .concl.c-teal .n{color:var(--teal)}
+  .concl.c-indigo{border-left-color:var(--indigo)} .concl.c-indigo .n{color:var(--indigo)}
+  .concl h4{font-size:15px;margin-bottom:6px}
+  .concl p{font-size:13.5px;color:var(--ink2)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;margin-top:8px}
+  .kv dt{color:var(--ink3);white-space:nowrap}
+  .kv dd{color:var(--ink2)}
+  .takeaway{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;box-shadow:var(--shadow);border-top:3px solid var(--blue)}
+  .takeaway h4{font-size:15px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .takeaway .idx{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:700;flex-shrink:0}
+  .takeaway p{font-size:13.5px;color:var(--ink2)}
+  .takeaway .why{font-size:12.5px;color:var(--ink3);margin-top:6px}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--ink3);font-size:13px}
+  code{background:#eef2fb;border-radius:4px;padding:1px 5px;font-size:12.5px;font-family:Consolas,Monaco,monospace}
+  ul.tight{margin-left:20px}
+  ul.tight li{margin-bottom:7px;font-size:13.8px;color:var(--ink2)}
+  ul.tight li b{color:var(--ink)}
+  ol.trends{margin-left:22px}
+  ol.trends li{margin-bottom:12px;font-size:13.8px;color:var(--ink2)}
+  ol.trends li b{color:var(--ink)}
+  .cmp{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+  .cmp div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+  .cmp .who{font-size:12px;font-weight:700;color:var(--ink3)}
+  .cmp .act{font-size:13.5px;font-weight:700;margin-top:4px}
+  .cmp .d{font-size:12.5px;color:var(--ink2);margin-top:4px}
+  .cmp div.hl{border-color:#bfd4fb;background:linear-gradient(180deg,#f3f7ff,#fff)}
+  .quote{background:#f8fafc;border-left:3px solid var(--blue);border-radius:8px;padding:10px 16px;margin:10px 0;font-size:13.5px;color:var(--ink2)}
+  .quote .src{display:block;font-size:12px;color:var(--ink3);margin-top:4px}
+  .algo{background:#f8fafc;border:1px solid var(--line);border-left:3px solid var(--indigo);border-radius:10px;padding:14px 18px;margin:12px 0;font-size:13.3px;color:var(--ink2)}
+  .algo .step{display:flex;gap:10px;margin-bottom:8px}
+  .algo .step:last-child{margin-bottom:0}
+  .algo .no{flex:0 0 22px;height:22px;border-radius:6px;background:#dbeafe;color:#1d4ed8;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+  .algo b{color:var(--ink)}
+  @media (max-width:960px){.grid2,.grid3,.grid4,.stats,.cmp{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="brand">3D<span>-Research</span> · 论文深度解读</div>
+    <div class="links">
+      <a href="../index.html" style="font-weight:700;color:#2563eb">← 返回首页</a>
+      <a href="#conclusion">① 结论</a>
+      <a href="#problem">② 歧义从哪来</a>
+      <a href="#data">③ 统一数据规格 ★</a>
+      <a href="#albedo">④ 阶段一 · Albedo</a>
+      <a href="#pbr" style="font-weight:700;color:#1d4ed8">⑤ 阶段二 · MR ★</a>
+      <a href="#exp">⑥ 主实验</a>
+      <a href="#abl">⑦ 消融</a>
+      <a href="#limits" style="font-weight:700;color:#1d4ed8">⑧ 局限与机会 ★</a>
+      <a href="#spec">⑨ 参数契约</a>
+      <a href="../pbr-materials/index.html" style="font-weight:700;color:#ea8a3c">PBR 材质专题 →</a>
+      <a href="../3d-generation-2026/index.html" style="font-weight:700;color:#0d9488">前沿合集 →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">🔬 论文深度解读 · 2026-12-11 · arXiv:2611.07354v1 · ACM TOG 45(6), Art. 181 · SIGGRAPH Asia 2026</span>
+    <h1>问题不在生成器<br><em>MIKU</em>：先把 PBR 定义统一，再谈材质生成</h1>
+    <p class="sub">
+      PBR 材质生成长期不稳：同一个物体、同一类语义材料，换一个数据集或换一个视角，metallic–roughness（MR）预测就变一套。
+      主流解释是「生成模型不够强」，MIKU 在 §1 把这个归因反过来问了一遍：<b>不一致究竟来自生成模型，还是来自 PBR 材料定义本身的歧义？</b>
+      答案是后者——不同美术师对同一物体可以给出都物理合理、却彼此差别很大的 MR 配置；更麻烦的是，<b>MR 空间里很大的差异，经渲染后会被压缩成图像空间里极细微的明暗差</b>（Fig. 2），图像监督因此几乎无力反推材质参数。
+      于是 MIKU 把主要精力投在数据侧：<b>20 类语义材料 + 4 个金属细分类</b>的经验 MR 参考区间、<b>90% 消色光</b>渲染、VLM + SAM3 的闭环语义对齐、仿射材质投影加高频残差，把 260K 资产洗成约 20K 份统一规格的高质量监督；
+      再在此之上用 <b>FLUX.2 Klein base-9B + LoRA</b> 做「几何感知多视图 albedo → 确定性 MR 估计」两阶段生成。
+    </p>
+    <div class="meta">
+      <span class="pill">📄 17 页 · ACM Trans. Graph. 45(6), Art. 181 · 2026-12 · arXiv v1 2026-11-05</span>
+      <span class="pill">👥 Yajie Bao*, Jiaye Fu, Youtian Lin, Shuang Wu, Jiachen Qian, Feihu Zhang, Xun Cao, Yao Yao†</span>
+      <span class="pill">🏢 南京大学 · DreamTech · 北京大学 · 中国香港大学</span>
+      <span class="pill">🔗 <a href="https://arxiv.org/abs/2611.07354v1" target="_blank">arXiv:2611.07354v1</a> · DOI 10.1145/3842521</span>
+      <span class="pill">🌐 <a href="https://github.com/DreamTechAI/MIKU" target="_blank">GitHub / 推理代码与权重</a> · CC BY 4.0（论文）</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>260K → 20K</b><span>初始资产池 → 统一规格后可用于 MR 训练的样本（约 7.7%）</span></div>
+      <div class="stat"><b>121.25</b><span>Table 2 FID ↓（次优 LumiTex 144.61）</span></div>
+      <div class="stat"><b>−49.7%</b><span>Table 4 风格变化下 PBR 一致性 MSE：0.0513 → 0.0258</span></div>
+      <div class="stat"><b>4.51 / 5</b><span>Fig. 10 用户研究 Quality（次优 LumiTex 2.93）</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ① 结论 -->
+<section id="conclusion">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 01 · TAKEAWAYS</div>
+      <h2>先把结论读完</h2>
+      <p>共 9 条。第 1–4 条出自论文（§1 / §3 / §4 / §6 / §7），第 5–9 条是本站读完全部 4 张表、15 张图与项目页 README 后的判断，<b>不是论文原话</b>。</p>
+    </div>
+    <div class="grid2">
+      <div class="concl">
+        <span class="n">结论 01 · 核心论点</span>
+        <h4>不一致主要来自标注定义，不是生成器容量</h4>
+        <p>§1 把这个选择题写得很直白：「Does the observed inconsistency primarily stem from limitations of the generative model, or from the inherent ambiguity in PBR material definitions?」论文给出后者的证据：同一物体不同美术师的 MR 配置都可以物理合理；在固定几何、albedo、视角与光照下，<b>大 MR 差异只产生很小的渲染差异</b>，图像监督被「discrepancy attenuation」削弱，逆渲染成为欠约束问题，网络于是回归到过平滑的均值估计。</p>
+      </div>
+      <div class="concl c-indigo">
+        <span class="n">结论 02 · 关键手段</span>
+        <h4>用「经验先验的参考区间」统一 MR，而非硬编码常量</h4>
+        <p>20 个预定义语义类别（+ 4 个可选金属子类）各自映射到一个 canonical MR 表示。关键是<b>不是人工指定或每类取单值</b>，而是从收集到的美术资产里估计每类 MR 的经验分布，取高密度主区间作为参考范围（Table 1）。论文强调这些是 <b>reference ranges 而非 strict physical constraints</b>，保留实例差异、只压掉不一致或非典型的美术标注。</p>
+      </div>
+      <div class="concl c-orange">
+        <span class="n">结论 03 · 数据代价</span>
+        <h4>260K 资产只洗出约 20K 份可靠监督</h4>
+        <p>初始池是 TexVerse 约 160K + 内部 100K 高质量资产。经过复杂度过滤、VLM+SAM3 迭代识别分割、IoU/置信度阈值、仿射材质投影、<b>人工复核</b>，最终仅约 20K 样本适合 MR 训练。论文把这称为「具备完整可靠 PBR 标注的资产稀缺」，而不是把 260K 当作卖点。</p>
+      </div>
+      <div class="concl c-teal">
+        <span class="n">结论 04 · 生成框架</span>
+        <h4>两阶段：随机 albedo 生成 + 确定性 MR 估计</h4>
+        <p>阶段一在打包多视图上用 flow matching 生成 1024² albedo，几何条件 c<sub>geo</sub> = 0.5·normal + 0.5·position，配 geometry-conditioned CFG 与 DMD 蒸馏（30 步 → 6 步）；阶段二把 albedo→material 视作<b>确定性</b>推断，扩散只发生在训练期前向过程，推理无噪声，512² 预测 MR。整体基于 FLUX.2 骨干、LoRA rank 256，论文给的平均推理约 40 s。</p>
+      </div>
+      <div class="concl c-red">
+        <span class="n">结论 05 · 本站 · 指标读法</span>
+        <h4>Table 2 全项第一，但「40 s」不是效率第一</h4>
+        <p>Ours 的 FID 121.25 / CMMD 1.4652 / LPIPS 0.1612 / CLIP-I 0.9411 / CLIP-FID 13.358 全部最优，真正拉开的是 FID（较 LumiTex −16.1%）与 CMMD（−21.6%）；CLIP-I 只从 0.9215 提到 0.9411。耗时列写的是 <b>40+12</b>（albedo + MR，合计 52 s），而 MvAdapter 是 36 s、Hunyuan3d-2.1 是 48 s。<b>它同时在 1024² albedo（最高）下做到 52 s</b>，准确说法是「质量-分辨率-耗时的综合优势」，不是纯速度 SOTA。</p>
+      </div>
+      <div class="concl c-purple">
+        <span class="n">结论 06 · 本站 · 消融读法</span>
+        <h4>Table 4 测的是稳定性，不是 PBR 精度</h4>
+        <p>用 GPT 图像编辑生成同物体的语义保持风格变体，测各变体预测 MR 之间的 MSE：0.0513 → <b>0.0258</b>（−49.7%）。因为标准化本身改了标注，论文明确写「拿原始或标准标签做评估都会引入偏置」，改用两个用户研究：标准化版胜率 <b>73.2%</b>（平 14.1% / 负 12.7%）；拿同一份数据微调 Hunyuan3D-V2.1，均值 <b>3.88</b> vs 预训练 3.04 vs 原始数据微调 2.11。<b>绕开有偏标签、用偏好与迁移性验证数据贡献</b>，这套评价设计比数字更值得学。</p>
+      </div>
+      <div class="concl c-green">
+        <span class="n">结论 07 · 本站 · 几何条件的旁证</span>
+        <h4>text CFG 几乎无效，reference CFG 出伪影，geometry CFG 才稳</h4>
+        <p>§6.3 观察到强图像条件下文本 CFG 改善可忽略（模型在 cross-attention 里优先图像 token），基于参考图的 CFG 不稳定且可能引入伪影，只有<b>几何条件</b>能持续提升结构保真。Table 3 量化了这一步：FID 128.55→121.25、CLIP-FID 15.172→13.358（−12.0%），其余指标改善多在 5% 上下。这为本站一直在追的 <b>normal / position 作为 2D 编辑条件</b>提供了又一条独立证据：几何是互补且更稳的条件通道。</p>
+      </div>
+      <div class="concl c-orange">
+        <span class="n">结论 08 · 本站 · 开源契约</span>
+        <h4>代码与权重给了，但数据规格才是复现门槛</h4>
+        <p>项目页 2026-10-31 放出推理代码、11-01 放出「公开数据训练版」权重与可选 4-step Turbo albedo adapter；骨干是 <b>FLUX.2 Klein base-9B</b>，DINO 为 ViT-L/14（4 registers）。README 明确基础模型与 DINO 权重保留上游许可，<b>未声明 MIKU adapter 自身的许可</b>；100K 内部资产与人工复核环节不开放。也就是说能跑通推理，但要复现「统一 PBR 规格」这套数据管线，仍缺公开数据集与标注规范。</p>
+      </div>
+      <div class="concl c-red">
+        <span class="n">结论 09 · 本站 · 最值得盯的一句</span>
+        <h4>作者承认只做到「相对物理一致性」</h4>
+        <p>§7 第二条局限：材料定义源自美术资产，PBR 分布<b>不可避免带有艺术近似，可能偏离真实材料的物理属性</b>；统一规格只是减少了标注歧义，没有恢复实测物理属性，未来要引入采集设备得到的 SVBRDF。把它和 Table 1 里 <b>Glass 0.02–0.05 / Transparent Liquid 0.01–0.04</b> 这类「只给 roughness 区间、metallic 一律 0」的处理并读，本站 <b>透明材质表示形式</b>与 <b>PBR 通道覆盖检查</b>追的空白就更具体了：透明/折射/次表面这类通道，在这套统一规格里根本没有位置。</p>
+      </div>
+    </div>
+    <div class="summary-box">
+      <b>一句话：</b>MIKU 不是又换了一个更强的材质生成器，而是把「PBR 标注没有统一语义」这个上游问题单独拎出来解决——用经验 MR 区间、消色光、VLM 分割闭环和仿射投影造出一份自洽的监督，再让 FLUX.2 LoRA 去做两阶段生成；代价是 260K 洗到 20K、闭环里仍需人工，以及作者亲口承认的「相对而非严格」物理正确性。
+    </div>
+  </div>
+</section>
+
+<!-- ② 歧义从哪来 -->
+<section id="problem" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 02 · THE AMBIGUITY</div>
+      <h2>两条歧义：一条在标注空间，一条在渲染空间</h2>
+      <p>论文的诊断分两层：美术师定义的 MR 参数本身不唯一（标注空间），而图像监督又无法区分这些不同配置（渲染空间）。两者叠加，才让 PBR 预测变成欠约束的逆渲染。</p>
+    </div>
+    <div class="grid2">
+      <div class="method-card">
+        <h4>歧义 A · Artist-defined MR <span class="cls">标注空间</span></h4>
+        <p class="tagline">§1 · 「同一个物体，多个都物理合理的答案」</p>
+        <p>不同美术师可以对同一物体给出显著不同的 metallic–roughness 配置，各自对应不同的材质解释，却都能渲染出视觉上合理的图像。网络在这种标注上训练，会退回归均值、丢掉高频反射细节，并在跨视角/跨实例时给出不一致的预测。</p>
+        <p class="cons">后果：训练不稳定、材质对比度下降、语义相同区域预测不一致。</p>
+      </div>
+      <div class="method-card hl">
+        <h4>歧义 B · Discrepancy attenuation <span class="cls">渲染空间</span></h4>
+        <p class="tagline">Fig. 2 · 「大 MR 差异 → 小明暗差」</p>
+        <p>即使几何、albedo、相机视角与光照全部固定，MR 空间里的巨大差异在渲染后也只被压缩成细微的 shading 差异。图像空间的微小变化<b>不等于</b>材质参数空间的微小变化，图像监督因此被削弱。</p>
+        <p class="cons">后果：多个 PBR 配置能解释同一外观，逆渲染欠约束。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-indigo">把 Fig. 2 的概念重画一遍</h3>
+    <div class="svg-card">
+      <svg viewBox="0 0 680 268" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MR 空间差异经渲染被压缩为细微图像差异的示意图">
+        <rect x="0" y="0" width="680" height="268" fill="#ffffff"/>
+        <text x="18" y="26" font-family="Segoe UI,PingFang SC,sans-serif" font-size="14" font-weight="700" fill="#1a2332">同一几何 / albedo / 视角 / 光照</text>
+        <rect x="18" y="40" width="194" height="196" rx="10" fill="#f3f7ff" stroke="#dbe8ff"/>
+        <rect x="228" y="40" width="194" height="196" rx="10" fill="#f8f5ff" stroke="#e6ddff"/>
+        <rect x="438" y="40" width="224" height="196" rx="10" fill="#f1fbf6" stroke="#c9e9d6"/>
+        <text x="115" y="66" text-anchor="middle" font-family="Segoe UI,PingFang SC,sans-serif" font-size="13" font-weight="700" fill="#2563eb">① MR 参数空间</text>
+        <text x="325" y="66" text-anchor="middle" font-family="Segoe UI,PingFang SC,sans-serif" font-size="13" font-weight="700" fill="#7c3aed">② 渲染器 PBR(·)</text>
+        <text x="550" y="66" text-anchor="middle" font-family="Segoe UI,PingFang SC,sans-serif" font-size="13" font-weight="700" fill="#0d9488">③ 图像空间监督</text>
+        <rect x="40" y="84" width="150" height="34" rx="6" fill="#bfd4fb"/>
+        <text x="115" y="106" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="12" fill="#1a2332">配置 A：m=1.0, r=0.05</text>
+        <rect x="40" y="130" width="150" height="34" rx="6" fill="#dce6f8"/>
+        <text x="115" y="152" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="12" fill="#1a2332">配置 B：m=0.0, r=0.80</text>
+        <rect x="40" y="176" width="150" height="34" rx="6" fill="#eef2fb"/>
+        <text x="115" y="198" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="12" fill="#1a2332">配置 C：m=0.5, r=0.42</text>
+        <path d="M 194 101 L 224 101" stroke="#8494a9" stroke-width="2" fill="none" marker-end="url(#ar1)"/>
+        <path d="M 194 147 L 224 147" stroke="#8494a9" stroke-width="2" fill="none" marker-end="url(#ar1)"/>
+        <path d="M 194 193 L 224 193" stroke="#8494a9" stroke-width="2" fill="none" marker-end="url(#ar1)"/>
+        <defs><marker id="ar1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8494a9"/></marker></defs>
+        <rect x="248" y="96" width="154" height="106" rx="8" fill="#ffffff" stroke="#e6ddff"/>
+        <text x="325" y="140" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="13" fill="#4b5a6e">固定的 G / A / V / L</text>
+        <text x="325" y="164" text-anchor="middle" font-family="Segoe UI,PingFang SC,sans-serif" font-size="12.5" font-weight="700" fill="#7c3aed">差异被压缩</text>
+        <text x="325" y="184" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="11.5" fill="#8494a9">|ΔMR| ≫ |ΔI|</text>
+        <path d="M 406 147 L 434 147" stroke="#8494a9" stroke-width="2" fill="none" marker-end="url(#ar1)"/>
+        <rect x="458" y="84" width="184" height="34" rx="6" fill="#d9f0e4"/>
+        <text x="550" y="106" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="12" fill="#1a2332">渲染 A′：细微高光差</text>
+        <rect x="458" y="130" width="184" height="34" rx="6" fill="#e4f5ec"/>
+        <text x="550" y="152" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="12" fill="#1a2332">渲染 B′：细微明暗差</text>
+        <rect x="458" y="176" width="184" height="34" rx="6" fill="#eef9f3"/>
+        <text x="550" y="198" text-anchor="middle" font-family="Segoe UI,sans-serif" font-size="12" fill="#1a2332">渲染 C′：几乎无差</text>
+        <text x="550" y="228" text-anchor="middle" font-family="Segoe UI,PingFang SC,sans-serif" font-size="12" font-weight="700" fill="#c2410c">图像监督无力反推 MR</text>
+        <text x="340" y="256" text-anchor="middle" font-family="Segoe UI,PingFang SC,sans-serif" font-size="11.5" fill="#8494a9">本站依据论文 Fig. 2 概念重绘 · 数值仅为示意，非论文实测</text>
+      </svg>
+      <div class="svg-cap">Fig. 2 概念重绘：MR 空间的大差异经 PBR 渲染被压缩成图像空间的细微差异，导致图像监督欠约束</div>
+    </div>
+
+    <div class="callout warn">
+      <b>为什么「换更强的扩散模型」解决不了这一层：</b>论文在 §1 的判断是，这类歧义来自训练目标本身——监督信号允许多个等价解，模型再大也只会更平滑地拟合均值。MIKU 因此把 <b>representation standardization（表示标准化）</b> 与 <b>appearance synthesis（外观合成）</b> 显式解耦，这是全文的架构性选择。
+    </div>
+  </div>
+</section>
+
+<!-- ③ 统一数据规格 -->
+<section id="data">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 03 · DATA SPECIFICATION</div>
+      <h2>把 260K 资产洗成一份统一规格</h2>
+      <p>§3 是全文真正的主体。四件事按顺序咬合：受控光照渲染 → 语义对齐的 PBR 归一化 → 迭代 VLM 分割与质量门控 → 保细节的仿射投影与人工复核。最后只剩约 20K 样本。</p>
+    </div>
+
+    <h3 class="block-title">3.1 消色光：90% / 10% 的混合监督</h3>
+    <div class="grid2">
+      <div class="method-card">
+        <h4>为什么用消色光 <span class="cls">§3.1</span></h4>
+        <p>彩色环境光会引入色偏与空间变化的阴影，让反射外观同时由材质属性与光谱成分决定，多个 albedo–illumination 组合能解释同一观测。消色光（color-neutral）只给高光与阴影提示、不引入额外色度线索，网络因此更不容易把光照色移误归因到表面反射率。</p>
+      </div>
+      <div class="method-card hl">
+        <h4>为什么不完全排除彩色光 <span class="cls">§3.1</span></h4>
+        <p>真实推理会遇到霓虹、日落、户外环境色偏。因此训练采用 <b>90% 消色光 + 10% 彩色光</b> 的混合策略：主体监督仍是保色的，同时保留对真实彩色光的鲁棒性。每个资产用该策略渲染 <b>6 个标定视角</b>。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-indigo">3.2 Table 1 · 20 类语义材料的经验 MR 参考区间</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>材料类别</th><th>Metallic</th><th>Roughness 参考区间</th><th>材料类别</th><th>Metallic</th><th>Roughness 参考区间</th></tr></thead>
+        <tbody>
+          <tr><td>Skin（皮肤）</td><td class="num">0.0</td><td class="num">0.40–0.50</td><td>Ceramic（陶瓷）</td><td class="num">0.0</td><td class="num">0.15–0.26</td></tr>
+          <tr><td>Eye（眼睛）</td><td class="num">0.0</td><td class="num">0.02–0.12</td><td>Stone（石材）</td><td class="num">0.0</td><td class="num">0.66–0.73</td></tr>
+          <tr><td>Hair（毛发）</td><td class="num">0.0</td><td class="num">0.35–0.45</td><td>Wood（木材）</td><td class="num">0.0</td><td class="num">0.40–0.60</td></tr>
+          <tr><td>Metal（金属，通用）</td><td class="num">1.0</td><td class="num">0.00–0.10</td><td>Leather（皮革）</td><td class="num">0.0</td><td class="num">0.49–0.56</td></tr>
+          <tr><td>Teeth（牙齿）</td><td class="num">0.0</td><td class="num">0.28–0.34</td><td>Fabric（织物）</td><td class="num">0.0</td><td class="num">0.77–0.84</td></tr>
+          <tr><td>Lips（嘴唇）</td><td class="num">0.0</td><td class="num">0.30–0.36</td><td>Fur（毛皮）</td><td class="num">0.0</td><td class="num">0.73–0.80</td></tr>
+          <tr><td>Plastic（塑料）</td><td class="num">0.0</td><td class="num">0.32–0.38</td><td>Paper（纸）</td><td class="num">0.0</td><td class="num">0.82–0.89</td></tr>
+          <tr><td>Rubber（橡胶）</td><td class="num">0.0</td><td class="num">0.48–0.61</td><td>Bone（骨）</td><td class="num">0.0</td><td class="num">0.47–0.54</td></tr>
+          <tr><td>Glass（玻璃）</td><td class="num">0.0</td><td class="num">0.02–0.05</td><td>Gemstone（宝石）</td><td class="num">0.0</td><td class="num">0.03–0.07</td></tr>
+          <tr><td>Transparent Liquid（透明液体）</td><td class="num">0.0</td><td class="num">0.01–0.04</td><td>Gold（金）</td><td class="num">1.0</td><td class="num">0.09–0.15</td></tr>
+          <tr class="ours"><td>Mirror Metal（镜面金属）</td><td class="num">1.0</td><td class="num">0.01–0.03</td><td>Polished Metal（抛光金属）</td><td class="num">1.0</td><td class="num">0.19–0.25</td></tr>
+          <tr class="ours"><td>Semi-Rough Metal（半粗金属）</td><td class="num">1.0</td><td class="num">0.35–0.42</td><td>Matte Metal（哑光金属）</td><td class="num">1.0</td><td class="num">0.68–0.76</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="chart-note">Table 1 原表逐项转录。20 个预定义语义类别 + 4 个可选金属细分类（末两行）；Metallic 只取 0.0 / 1.0 两档，Roughness 给区间。区间来自美术资产的经验分布高密度区，是 reference range 而非硬约束。</p>
+
+    <div class="card" style="margin-top:18px">
+      <h3 class="block-title c-teal" style="margin-top:0">各类材料的 Roughness 先验区间</h3>
+      <div class="chart-box"><canvas id="c1"></canvas></div>
+      <p class="chart-note">浮动柱显示 Table 1 的 roughness 上下界（纵轴 0–1）；20 类按区间由低到高排列。金属类的四个细分类覆盖了从 0.01 到 0.76 的完整跨度，是「通用 Metal 0.00–0.10」单档无法表达的。</p>
+    </div>
+
+    <h3 class="block-title c-purple">3.3 管线门控：每一步留下什么</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>阶段</th><th>做法 / 公式</th><th>关键阈值与参数</th><th>作用</th></tr></thead>
+        <tbody>
+          <tr><td>初始池</td><td>TexVerse 公开集 + 内部专有资产</td><td class="num">≈160K + 100K = 260K</td><td>提供跨来源的覆盖度</td></tr>
+          <tr><td>受控渲染</td><td>每资产 6 个标定视角；消色/彩色光混合</td><td class="num">90% / 10%</td><td>降低 albedo 与光照的纠缠</td></tr>
+          <tr><td>复杂度过滤</td><td>式 (1)：C = (1/N) Σ [λ<sub>v</sub>Var(I<sup>(i)</sup>) + λ<sub>g</sub>E‖∇I<sup>(i)</sup>‖²₂]</td><td class="num">λ<sub>v</sub>=0.9，λ<sub>g</sub>=0.1</td><td>滤掉平凡纹理与过简几何</td></tr>
+          <tr><td>VLM 粗识别</td><td>多视图渲染 + 可选 ID 分区图作为输入</td><td class="num">过大/不可见部件丢弃</td><td>把材质预测绑定到具体部件</td></tr>
+          <tr><td>SAM3 分割</td><td>以材质 prompt + 多视图观测为条件生成掩膜</td><td class="num">IoU &gt; 0.7；或置信度 &gt; 0.7</td><td>得到材质一致的初始分解</td></tr>
+          <tr><td>迭代精修</td><td>保留区域回灌 VLM 做区域级再评估</td><td class="num">VLM 置信度 &gt; 0.9 才保留</td><td>闭环提升语义与掩膜一致性</td></tr>
+          <tr><td>仿射材质投影</td><td>式 (2)：X<sub>refined</sub> = X<sub>affine</sub> + λ<sub>hf</sub>(X − G<sub>σ</sub>∗X)</td><td class="num">λ<sub>hf</sub> = 2.0</td><td>映射到规范域且保留高频细节</td></tr>
+          <tr><td>人工复核</td><td>检查歧义、低质、跨视图不一致</td><td class="num">有限人工介入</td><td>语义正确性与多视图一致性</td></tr>
+          <tr class="ours"><td>最终产出</td><td>统一规格的高质量 PBR 数据</td><td class="num">≈20K（占初始池 7.7%）</td><td>支撑稳定的 MR 训练</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <b>本站读法：</b>这张表里最容易被忽略的是<b>仿射投影而不是直接替换</b>。§3.2 明确写「directly replacing segmented regions may overwrite artist-designed details and introduce visible discontinuities」，所以用高斯滤波抽出的高频残差加回去（λ<sub>hf</sub>=2.0）。这与本站 <b>Texture Consolidation</b> 专题里「低频形变场与高频颜色信号必须在不同分辨率上共存」是同一类问题意识——标准化不该以抹掉细节为代价。
+    </div>
+
+    <h3 class="block-title c-orange">把 §3 的闭环重画一遍</h3>
+    <div class="svg-card">
+      <svg viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MIKU 数据构建与两阶段生成管线流程图">
+        <rect x="0" y="0" width="680" height="300" fill="#ffffff"/>
+        <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#94a3b8"/></marker></defs>
+        <text x="20" y="26" font-family="Segoe UI,PingFang SC,sans-serif" font-size="13.5" font-weight="700" fill="#1a2332">数据侧：统一 PBR 规格（§3）</text>
+        <g font-family="Segoe UI,PingFang SC,sans-serif" font-size="11.5">
+          <rect x="20" y="42" width="112" height="52" rx="9" fill="#eef4ff" stroke="#cfe0fb"/><text x="76" y="64" text-anchor="middle" font-weight="700" fill="#1d4ed8">260K 资产池</text><text x="76" y="82" text-anchor="middle" fill="#4b5a6e">TexVerse + 内部</text>
+          <rect x="152" y="42" width="112" height="52" rx="9" fill="#eef4ff" stroke="#cfe0fb"/><text x="208" y="64" text-anchor="middle" font-weight="700" fill="#1d4ed8">受控渲染</text><text x="208" y="82" text-anchor="middle" fill="#4b5a6e">6 视角 / 90% 消色</text>
+          <rect x="284" y="42" width="112" height="52" rx="9" fill="#eef4ff" stroke="#cfe0fb"/><text x="340" y="64" text-anchor="middle" font-weight="700" fill="#1d4ed8">Table 1 规格</text><text x="340" y="82" text-anchor="middle" fill="#4b5a6e">20 类经验 MR 区间</text>
+          <rect x="416" y="42" width="112" height="52" rx="9" fill="#f8f5ff" stroke="#e6ddff"/><text x="472" y="64" text-anchor="middle" font-weight="700" fill="#7c3aed">VLM + SAM3</text><text x="472" y="82" text-anchor="middle" fill="#4b5a6e">迭代识别 / 分割</text>
+          <rect x="548" y="42" width="112" height="52" rx="9" fill="#f1fbf6" stroke="#c9e9d6"/><text x="604" y="64" text-anchor="middle" font-weight="700" fill="#0d9488">≈20K 监督</text><text x="604" y="82" text-anchor="middle" fill="#4b5a6e">仿射投影 + 人工</text>
+          <path d="M134 68 L148 68" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#ar2)"/>
+          <path d="M266 68 L280 68" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#ar2)"/>
+          <path d="M398 68 L412 68" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#ar2)"/>
+          <path d="M530 68 L544 68" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#ar2)"/>
+          <path d="M472 98 L472 112 Q472 120 464 120 L200 120 Q192 120 192 112 L192 98" stroke="#7c3aed" stroke-width="1.6" fill="none" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+          <text x="332" y="136" text-anchor="middle" font-size="11" fill="#7c3aed">闭环：保留区域回灌 VLM 再评估（置信度 &gt; 0.9）</text>
+        </g>
+        <line x1="20" y1="152" x2="660" y2="152" stroke="#e3e9f2" stroke-width="1.5"/>
+        <text x="20" y="176" font-family="Segoe UI,PingFang SC,sans-serif" font-size="13.5" font-weight="700" fill="#1a2332">生成侧：两阶段多视图合成（§4）</text>
+        <g font-family="Segoe UI,PingFang SC,sans-serif" font-size="11.5">
+          <rect x="20" y="192" width="150" height="60" rx="9" fill="#fff7ed" stroke="#f5d9c0"/><text x="95" y="214" text-anchor="middle" font-weight="700" fill="#b45309">输入：网格 + 参考图</text><text x="95" y="234" text-anchor="middle" fill="#4b5a6e">normal / position / 6 视角</text>
+          <rect x="196" y="192" width="150" height="60" rx="9" fill="#eef4ff" stroke="#cfe0fb"/><text x="271" y="214" text-anchor="middle" font-weight="700" fill="#1d4ed8">① Albedo 1024²</text><text x="271" y="234" text-anchor="middle" fill="#4b5a6e">flow matching + geo CFG</text>
+          <rect x="372" y="192" width="150" height="60" rx="9" fill="#f1fbf6" stroke="#c9e9d6"/><text x="447" y="214" text-anchor="middle" font-weight="700" fill="#0d9488">② MR 512²</text><text x="447" y="234" text-anchor="middle" fill="#4b5a6e">确定性 / DINO+VAE</text>
+          <rect x="548" y="192" width="112" height="60" rx="9" fill="#f8fafc" stroke="#e3e9f2"/><text x="604" y="214" text-anchor="middle" font-weight="700" fill="#1a2332">烘焙导出</text><text x="604" y="234" text-anchor="middle" fill="#4b5a6e">OBJ / GLB</text>
+          <path d="M172 222 L192 222" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#ar2)"/>
+          <path d="M348 222 L368 222" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#ar2)"/>
+          <path d="M524 222 L544 222" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#ar2)"/>
+          <path d="M604 100 L604 186" stroke="#0d9488" stroke-width="1.8" fill="none" stroke-dasharray="5 3" marker-end="url(#ar2)"/>
+          <text x="340" y="276" text-anchor="middle" font-size="11" fill="#8494a9">虚线：统一规格数据同时监督两阶段 · glTF 约定 G = roughness，B = metallic</text>
+        </g>
+      </svg>
+      <div class="svg-cap">本站依据 §3 / §4 与项目页 README 重绘的数据与生成全链路</div>
+    </div>
+  </div>
+</section>
+
+<!-- ④ 阶段一 -->
+<section id="albedo" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 04 · STAGE I · ALBEDO</div>
+      <h2>阶段一：几何感知的多视图 albedo 生成</h2>
+      <p>§4 先解释为什么两阶段分辨率不同：albedo 承载丰富纹理与颜色细节，在 1024² 预测；MR 编码的是相对平滑的反射变化，512² 足够。阶段一的目标是在显式几何引导下合成跨视图一致的 albedo。</p>
+    </div>
+
+    <h3 class="block-title">4.1 打包：把多视图聚合变成排列优化</h3>
+    <p style="font-size:13.8px;color:var(--ink2)">受 PacTure 启发，多视图被打包进一张画布；但固定的 MaxRects 启发式对各向异性的视角分布并不优。MIKU 把「打包顺序 + 隐式每视图分辨率」联合建模为对排列 π ∈ S<sub>N</sub> 的优化，用遗传算法（rank-based selection / PMX / swap mutation）近似阶乘级搜索：</p>
+    <div class="eq">
+      U(π) = Σ<sub>i</sub> w<sub>i</sub>h<sub>i</sub> / [ W(π)·H(π) ]，π* = arg max<sub>π∈S<sub>N</sub></sub> U(π) <span class="cmt">（式 3，最大化打包效率）</span><br>
+      W<sub>0</sub> = ⌈√(Σ<sub>i</sub> w<sub>i</sub>h<sub>i</sub>)⌉，H<sub>0</sub> = ⌈Σ<sub>i</sub> w<sub>i</sub>h<sub>i</sub> / W<sub>0</sub>⌉ <span class="cmt">（式 4，初始 bin，不可行时逐步扩张）</span>
+    </div>
+    <div class="callout ok">
+      <b>一个容易漏掉的工程细节：</b>打包不在像素空间而在 <b>VAE 16× 下采样后的 latent-patch 空间</b>进行，使布局与网络实际 token 分辨率对齐，避免压缩与 patchify 之后视角之间互相干扰。完整打包每资产 <b>&lt; 3 秒</b>。
+    </div>
+
+    <h3 class="block-title c-indigo">4.2 条件契约与训练目标</h3>
+    <div class="grid2">
+      <div class="method-card hl">
+        <h4>条件信号 <span class="cls">§4.1</span></h4>
+        <p>c = {c<sub>geo</sub>, c<sub>ref</sub>}，其中 <b>c<sub>geo</sub> = 0.5·normal + 0.5·position</b>。参考图 c<sub>ref</sub> 从多视图集 V 中随机采样，每个视角以等概率渲染为 shaded PBR 图或 albedo 图。</p>
+        <p class="pros">normal / position 直接作为几何条件——与本站几何条件视角编辑调研同一条通路。</p>
+      </div>
+      <div class="method-card">
+        <h4>Flow matching 目标 <span class="cls">式 5 / 6</span></h4>
+        <p>x<sub>t</sub> = α<sub>t</sub>x<sub>0</sub> + (1−α<sub>t</sub>)ε，ε ∼ N(0, I)；速度预测器 f<sub>θ</sub> 用 L = E‖f<sub>θ</sub>(x<sub>t</sub>, t, c<sub>geo</sub>, c<sub>ref</sub>) − (ε − x<sub>t</sub>)‖²₂ 训练。</p>
+        <p class="cons">注意目标是 velocity / ε−x<sub>t</sub>，不是 x₀-prediction。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-purple">4.3 Geometry-conditioned CFG 与 DMD 蒸馏</h3>
+    <div class="eq">
+      ε̂<sub>cfg</sub>(x<sub>t</sub>, c<sub>geo</sub>, c<sub>ref</sub>) = f<sub>θ</sub>(x<sub>t</sub>, ∅, c<sub>ref</sub>) + w·[ f<sub>θ</sub>(x<sub>t</sub>, c<sub>geo</sub>, c<sub>ref</sub>) − f<sub>θ</sub>(x<sub>t</sub>, ∅, c<sub>ref</sub>) ] <span class="cmt">（式 7，∅ 为丢弃几何条件）</span><br>
+      L<sub>DMD</sub> = D<sub>KL</sub>(p<sub>θ</sub> ‖ p<sub>η</sub>)；∇<sub>θ</sub>L<sub>DMD</sub> = E[ −(s<sub>η</sub>(x̂) − s<sub>θ</sub>(x̂)) ∇<sub>θ</sub>x̂ ] <span class="cmt">（式 8 / 9，教师-学生 score 差估计梯度）</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>环节</th><th>原始配置</th><th>蒸馏 / 推理配置</th><th>论文给出的效果</th></tr></thead>
+        <tbody>
+          <tr><td>采样步数</td><td>30 步 CFG-guided teacher</td><td>6 步 student（DMD 最小化反向 KL）</td><td>质量保持的同时显著提升效率</td></tr>
+          <tr><td>推理耗时</td><td>—</td><td>整体平均约 40 s</td><td>Table 2 记为 40+12 s（albedo + MR）</td></tr>
+          <tr><td>打包开销</td><td>GA 搜索排列 π</td><td>latent-patch 空间（16× 下采样）</td><td>每资产 &lt; 3 s</td></tr>
+          <tr><td>CFG 条件</td><td>text / reference-image 均不理想</td><td>geometry CFG（w 由 CLI 默认 2.0）</td><td>Table 3 量化提升，Fig. 9 结构更锐</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="chart-note">步数、耗时与 latent-patch 打包来自论文 §4.1；CLI 默认 guidance 2.0 来自项目页 README 的推理设置表，二者来源不同，已在表中分列。</p>
+  </div>
+</section>
+
+<!-- ⑤ 阶段二 -->
+<section id="pbr">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 05 · STAGE II · MATERIAL</div>
+      <h2>阶段二：把 albedo→MR 当作确定性推断</h2>
+      <p>这是全文最能体现「数据规格决定建模选择」的一节（§4.2）。在统一的 PBR 定义下，每个 albedo 对应唯一一组物理一致的材料属性，目标对给定 albedo 近似一对一，因此<b>随机性只留在训练期前向过程，推理不加噪</b>。</p>
+    </div>
+    <div class="callout">
+      <b>论文原话的意思：</b>注入额外噪声会带来不必要的歧义、使优化不稳；映射主要受归一化材料定义与光度一致性约束，而不是随机变化。这与第一阶段刻意保留扩散随机性形成对照——同一个 diffusion 框架里，两阶段对「是否要随机」给出了相反答案，依据是各自目标空间的确定性程度。
+    </div>
+
+    <h3 class="block-title c-teal">式 10–13 · 确定性扩散契约</h3>
+    <div class="eq">
+      x<sub>t</sub> = α<sub>t</sub> x<sub>mr</sub> + σ<sub>t</sub> x<sub>rgb</sub> <span class="cmt">（式 10；以 albedo 为确定性锚，而非高斯噪声）</span><br>
+      f<sub>dino</sub> = E<sub>dino</sub>(x<sub>ref</sub>)，f<sub>vae</sub> = E<sub>vae</sub>(x<sub>ref</sub>)，z<sub>ref</sub> = MLP([f<sub>dino</sub>, f<sub>vae</sub>]) <span class="cmt">（式 11 / 12；语义 + 外观混合参考特征）</span><br>
+      L = E<sub>t,x<sub>mr</sub></sub> ‖ f<sub>θ</sub>(x<sub>t</sub>, z<sub>ref</sub>) − (x<sub>rgb</sub> − x<sub>mr</sub>) ‖²₂ <span class="cmt">（式 13；预测 RGB 观测与目标 MR 之间的残差）</span>
+    </div>
+    <div class="grid2">
+      <div class="method-card">
+        <h4>为什么要 DINO + VAE 两路特征 <span class="cls">§4.2</span></h4>
+        <p>预训练 <b>DINO</b> 给相对视角与局部外观不变的高层语义线索；<b>VAE</b> 编码器给保留细粒度光度与材质细节的 latent 外观特征。两者拼接后过 MLP 得到 z<sub>ref</sub>。项目页 README 进一步写明 DINO 骨干为 <b>ViT-L/14 with 4 registers</b>，仓库内含仅推理用的 backbone 子集。</p>
+      </div>
+      <div class="method-card hl">
+        <h4>与 Lotus2.0 的关系 <span class="cls">§4.2</span></h4>
+        <p>论文明确「motivated by Lotus2.0」，把 albedo-to-material 形式化为 deterministic inference。差别在于 MIKU 之所以敢这么设，前提是 <b>§3 的归一化让目标近似一对一</b>——这是数据侧的论证，不是单纯照搬架构。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-orange">公式契约表（全文式 1–13 一览）</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>式</th><th>所在节</th><th>作用</th><th>本站归类</th></tr></thead>
+        <tbody>
+          <tr><td>(1)</td><td>§3.2</td><td>复杂度分数 C：方差 + 梯度平方期望</td><td>数据过滤</td></tr>
+          <tr><td>(2)</td><td>§3.2</td><td>仿射投影 + 高斯高频残差注入</td><td>标注标准化</td></tr>
+          <tr><td>(3)(4)</td><td>§4.1</td><td>打包效率 U(π) 与初始 bin 估计</td><td>表示布局</td></tr>
+          <tr><td>(5)(6)</td><td>§4.1</td><td>albedo 的前向加噪与 flow matching 目标</td><td>阶段一训练</td></tr>
+          <tr><td>(7)</td><td>§4.1</td><td>geometry-conditioned CFG</td><td>阶段一推理</td></tr>
+          <tr><td>(8)(9)</td><td>§4.1</td><td>DMD 反向 KL 与 score 差梯度</td><td>加速蒸馏</td></tr>
+          <tr class="ours"><td>(10)</td><td>§4.2</td><td>x<sub>t</sub> = α<sub>t</sub>x<sub>mr</sub> + σ<sub>t</sub>x<sub>rgb</sub>，albedo 作锚</td><td>阶段二契约</td></tr>
+          <tr><td>(11)(12)</td><td>§4.2</td><td>DINO / VAE 特征拼接与融合</td><td>参考条件</td></tr>
+          <tr class="ours"><td>(13)</td><td>§4.2</td><td>预测 (x<sub>rgb</sub> − x<sub>mr</sub>) 残差的 L₂ 重建损失</td><td>阶段二训练</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ⑥ 主实验 -->
+<section id="exp" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 06 · EXPERIMENTS</div>
+      <h2>主实验：全项第一，但要读清评测口径</h2>
+      <p>§6.1 从 Objaverse 抽 <b>200 个高质量 3D 资产</b>、每资产渲染 <b>6 个随机视角</b>做定量与定性评测；指标覆盖分布级真实度（FID / CMMD）、感知相似度（LPIPS）与语义对齐（CLIP-I / CLIP-FID）。</p>
+    </div>
+
+    <h3 class="block-title">Table 2 · 与 SOTA 的定量与效率对照</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Method</th><th>FID ↓</th><th>CMMD ↓</th><th>LPIPS ↓</th><th>CLIP-I ↑</th><th>CLIP-FID ↓</th><th>Inference Time (s) ↓</th><th>Albedo Res. ↑</th><th>MR Res. ↑</th></tr></thead>
+        <tbody>
+          <tr><td>MvAdapter</td><td class="num">165.49</td><td class="num">2.2235</td><td class="num">0.2383</td><td class="num">0.9097</td><td class="num">22.911</td><td class="num">36</td><td class="num">768</td><td class="num">None</td></tr>
+          <tr><td>UniTex</td><td class="num">161.27</td><td class="num">2.1898</td><td class="num">0.2174</td><td class="num">0.9052</td><td class="num">22.623</td><td class="num">220</td><td class="num">512</td><td class="num">None</td></tr>
+          <tr><td>Hunyuan3d-2.1</td><td class="num">154.88</td><td class="num">2.2625</td><td class="num">0.2167</td><td class="num">0.9132</td><td class="num">20.132</td><td class="num">48</td><td class="num">768</td><td class="num">768</td></tr>
+          <tr><td>LumiTex</td><td class="num">144.61</td><td class="num">1.8677</td><td class="num">0.1992</td><td class="num">0.9215</td><td class="num">16.182</td><td class="num">110+110</td><td class="num">512</td><td class="num">512</td></tr>
+          <tr class="ours"><td>Ours (MIKU)</td><td class="num">121.25</td><td class="num">1.4652</td><td class="num">0.1612</td><td class="num">0.9411</td><td class="num">13.358</td><td class="num">40+12</td><td class="num">1024</td><td class="num">512</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="chart-note">Table 2 逐项转录。Ours 五项质量指标全部最优且 albedo 分辨率最高；耗时列的「40+12」「110+110」是两阶段相加写法，本站按 52 s / 220 s 解读。</p>
+
+    <div class="grid2" style="margin-top:18px">
+      <div class="card">
+        <h3 class="block-title c-indigo" style="margin-top:0">分布级真实度：FID 与 CMMD</h3>
+        <div class="chart-box"><canvas id="c2"></canvas></div>
+        <p class="chart-note">双轴：FID（左，柱）与 CMMD（右，线）。两者走势一致，LumiTex 已是次优，MIKU 再降一档。</p>
+      </div>
+      <div class="card">
+        <h3 class="block-title c-teal" style="margin-top:0">感知与语义：LPIPS 与 CLIP-I</h3>
+        <div class="chart-box"><canvas id="c3"></canvas></div>
+        <p class="chart-note">双轴：LPIPS ↓（左，柱）与 CLIP-I ↑（右，线）。CLIP-I 的绝对提升只有 0.0196，远小于 FID 的相对降幅。</p>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:18px">
+      <div class="card">
+        <h3 class="block-title c-orange" style="margin-top:0">总推理耗时（两阶段相加）</h3>
+        <div class="chart-box"><canvas id="c4"></canvas></div>
+        <p class="chart-note">MvAdapter 36 s 最快但不产出 MR；UniTex 220 s 最慢。MIKU 52 s 在「产出完整 PBR + 1024² albedo」的前提下成立。</p>
+      </div>
+      <div class="card">
+        <h3 class="block-title c-purple" style="margin-top:0">Fig. 10 用户研究（五点制）</h3>
+        <div class="chart-box"><canvas id="c5"></canvas></div>
+        <p class="chart-note">数值由论文 Fig. 10 柱状图的柱顶标注转录；左柱为 Reference Image consistency，右柱为 Quality（按图例配色对应）。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-green">Fig. 10 · 用户研究数值</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Method</th><th>Reference Image consistency ↑</th><th>Quality ↑</th><th>相对次优 LumiTex（Quality）</th></tr></thead>
+        <tbody>
+          <tr><td>MV-Adapter</td><td class="num">2.35</td><td class="num">2.44</td><td class="num">−0.49</td></tr>
+          <tr><td>UniTEX</td><td class="num">2.62</td><td class="num">2.72</td><td class="num">−0.21</td></tr>
+          <tr><td>Hunyuan3d-2.1</td><td class="num">2.52</td><td class="num">2.72</td><td class="num">−0.21</td></tr>
+          <tr><td>LumiTex</td><td class="num">2.86</td><td class="num">2.93</td><td class="num">基准</td></tr>
+          <tr class="ours"><td>Ours</td><td class="num">4.49</td><td class="num">4.51</td><td class="num">+1.58</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <b>本站提示（口径差异）：</b>用户研究是最大的一处跃升（Quality 2.93 → 4.51），而 Table 2 的 CLIP-I 只提升 0.0196。这说明现有自动指标与人的材质真实感判断并不同步——论文 §6.2 也用「state-of-the-art performance in visual quality, material realism, and consistency」的结论把用户研究作为独立佐证。引用时别只挑 FID。
+    </div>
+
+    <h3 class="block-title c-red">Fig. 7 · 定性对照中论文点名的 baseline 缺陷</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>方法</th><th>论文指出的现象</th><th>对应本站关注的缺口</th></tr></thead>
+        <tbody>
+          <tr><td>MvAdapter</td><td>常无法把 intrinsic albedo 与光照解耦，残留 shading artifacts</td><td>光照不变性 / 本征分解</td></tr>
+          <tr><td>UniTex</td><td>一定程度上抑制了光照，但不显式恢复完整 PBR 属性</td><td>通道覆盖缺失（本站 PBR 专题口径）</td></tr>
+          <tr><td>Hunyuan3d-2.1</td><td>同时预测 albedo 与材质图，但几何/语义相似区域材质预测常不一致</td><td>语义区域一致性</td></tr>
+          <tr><td>LumiTex</td><td>纹理视觉可信，但材质估计不稳、可能缺跨视图物理一致性</td><td>跨视图物理一致性</td></tr>
+          <tr class="ours"><td>Ours</td><td>albedo 细节更丰富且对齐输入、减少光照污染；MR 更稳定、空间一致、跨视角连贯</td><td>数据规格 → 稳定性</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="chart-note">Fig. 8 / 12 / 14 / 15 另给出变光照渲染、任意图像引导的风格化、文字与 logo 保真、多样输入扩展结果，均为定性展示；本文不把它们当作量化结论。</p>
+  </div>
+</section>
+
+<!-- ⑦ 消融 -->
+<section id="abl">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 07 · ABLATIONS</div>
+      <h2>消融：几何 CFG 与数据标准化各贡献多少</h2>
+      <p>§6.3 的三组证据分别回答不同问题：Table 3 问「几何 CFG 值不值」，Table 4 问「标准化后预测是否更稳」，Fig. 13 问「人是否真的更认这份材质，以及数据能否迁移到别的架构」。</p>
+    </div>
+
+    <h3 class="block-title">7.1 Table 3 · geometry-conditioned CFG</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Setting</th><th>FID ↓</th><th>CMMD ↓</th><th>LPIPS ↓</th><th>CLIP-I ↑</th><th>CLIP-FID ↓</th></tr></thead>
+        <tbody>
+          <tr><td>Ours w/o CFG</td><td class="num">128.55</td><td class="num">1.5439</td><td class="num">0.1688</td><td class="num">0.9342</td><td class="num">15.172</td></tr>
+          <tr class="ours"><td>Ours w/ CFG</td><td class="num">121.25</td><td class="num">1.4652</td><td class="num">0.1612</td><td class="num">0.9411</td><td class="num">13.358</td></tr>
+          <tr class="dim"><td>相对变化（本站计算）</td><td class="num">−5.68%</td><td class="num">−5.10%</td><td class="num">−4.50%</td><td class="num">+0.74%</td><td class="num">−11.95%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h3 class="block-title c-indigo" style="margin-top:0">各指标相对改善幅度</h3>
+      <div class="chart-box"><canvas id="c6"></canvas></div>
+      <p class="chart-note">本站由 Table 3 计算：(w/o − w/ CFG) / w/o，CLIP-I 取 (w/ − w/o) / w/o。CLIP-FID 的 −11.95% 是最大项，其余多在 5% 上下；论文用语是「substantially improves」，量级需自行判断。</p>
+    </div>
+    <div class="callout">
+      <b>Fig. 9 的定性补充：</b>常规 text-based CFG 在强图像条件下改善可忽略（cross-attention 里图像 token 压制了文本信号）；reference-image CFG 不带来一致提升且可能引入视觉伪影；只有几何条件 CFG 持续提升结构保真与细节一致性。这与本站此前「开源图片编辑基座选型」里把 <b>normal / position 视作更稳的互补条件通路</b>的判断相互印证。
+    </div>
+
+    <h3 class="block-title c-teal">7.2 Table 4 · 语义保持风格变化下的 PBR 稳定性</h3>
+    <p style="font-size:13.8px;color:var(--ink2)">用 GPT 图像编辑为同一输入生成多个「保持语义但改颜色/风格」的变体，再对各自预测的 PBR 图计算 MSE。理想情况下底层物理材料未变，预测应尽量一致。</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Training Data</th><th>PBR Consistency MSE ↓</th><th>相对变化（本站计算）</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>Artist-defined Materials</td><td class="num">0.0513</td><td class="num">基准</td><td>非均匀材质定义导致可见不一致</td></tr>
+          <tr class="ours"><td>Standardized Materials</td><td class="num">0.0258</td><td class="num">−49.7%</td><td>语义相同区域的 MR 预测更稳定</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <b>为什么没有「对 ground truth 的 PBR 精度」这一列：</b>标准化本身修改了原始标注，论文明确写「evaluation against either the original or standardized labels would introduce bias」，因此改做两个互补用户研究。这是消融设计里最值得记住的一处学术克制。
+    </div>
+
+    <h3 class="block-title c-purple">7.3 Fig. 13 · 两个互补用户研究</h3>
+    <div class="grid2">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>标准化版 vs 原始标注版（前者视角）</th><th>占比</th></tr></thead>
+          <tbody>
+            <tr class="ours"><td>Win（胜）</td><td class="num">73.2%</td></tr>
+            <tr><td>Tie（平）</td><td class="num">14.1%</td></tr>
+            <tr><td>Loss（负）</td><td class="num">12.7%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Hunyuan3D-V2.1 设置</th><th>五点均值 ↑</th></tr></thead>
+          <tbody>
+            <tr class="ours"><td>用 MIKU curated 数据微调</td><td class="num">3.88</td></tr>
+            <tr><td>预训练模型（不微调）</td><td class="num">3.04</td></tr>
+            <tr><td>用 raw collected 数据微调</td><td class="num">2.11</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h3 class="block-title c-green" style="margin-top:0">数据能否迁移到别的架构</h3>
+      <div class="chart-box"><canvas id="c7"></canvas></div>
+      <p class="chart-note">Fig. 13 右：同一份 curated 数据微调 Hunyuan3D-V2.1 得 3.88，反而比预训练 3.04 高；用 raw 数据微调掉到 2.11——支持「收益来自数据规格而非 MIKU 专属架构」这一解读。</p>
+    </div>
+    <div class="summary-box">
+      <b>消融合起来读：</b>几何 CFG 是模型侧的小幅但一致增益（约 5%，CLIP-FID −12%）；数据标准化是数据侧的大幅稳定性增益（MSE −49.7%、偏好胜率 73.2%、跨架构迁移 3.88）。论文的贡献排序与 §1 的归因一致——<b>主要收益在上游，不在生成器</b>。
+    </div>
+  </div>
+</section>
+
+<!-- ⑧ 局限与机会 -->
+<section id="limits" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 08 · LIMITATIONS & OPPORTUNITIES</div>
+      <h2>论文承认的两条局限，以及本站看到的缺口</h2>
+      <p>§7 写得相当克制，两条都不是套话：一条关于数据管线的可扩展性，一条关于「物理正确」这四个字到底能承诺到什么程度。</p>
+    </div>
+    <div class="grid2">
+      <div class="concl c-orange">
+        <span class="n">局限 01 · §7</span>
+        <h4>闭环里仍有人，且人有主观偏差</h4>
+        <p>最终验证依赖人工检查来排除歧义、低质或视觉上不合理的样本；不同标注员对材质合理性、纹理保真、视觉一致性的判断不同，<b>可能引入主观偏差，也抬高构建成本、影响向更大规模资产集的扩展</b>。</p>
+      </div>
+      <div class="concl c-red">
+        <span class="n">局限 02 · §7</span>
+        <h4>「相对物理一致性」不等于严格物理正确</h4>
+        <p>材料定义来自美术资产，PBR 分布<b>不可避免带有艺术近似，可能偏离真实材料的物理属性</b>；标准化只在统一渲染协议下减少标注歧义，没有恢复实测属性。未来工作点名要引入采集设备得到的 <b>captured SVBRDFs</b>。</p>
+      </div>
+    </div>
+
+    <h3 class="block-title c-purple">本站视角：MIKU 与站内几条路线的接点</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>站内路线 / 专题</th><th>MIKU 提供的锚点</th><th>仍空着的位置</th></tr></thead>
+        <tbody>
+          <tr><td><a href="../pbr-materials/index.html">PBR 材质论文调研</a>（25 篇 · 通道覆盖检查）</td><td>Table 1 用 20+4 类把 metallic / roughness 两通道显式规格化；Table 2 把「MR Res.」列为独立评测列</td><td>Table 1 里 metallic 只有 0.0 / 1.0 两档；normal / displacement / AO / emission / transmission 通道不在这份规格内</td></tr>
+          <tr><td><a href="../transparent-materials/index.html">透明材质表示形式调研</a></td><td>Glass 0.02–0.05、Transparent Liquid 0.01–0.04、Gemstone 0.03–0.07 都有专属 roughness 区间</td><td>这些类别的 metallic 一律 0，没有 transmission / IOR / thickness / 次表面参数；「透明」在这套规格里只是一个低 roughness 电介质</td></tr>
+          <tr><td><a href="../texture-consolidation/index.html">Texture Consolidation</a></td><td>式 (2) 的高频残差注入：标准化不能抹掉美术细节</td><td>MIKU 处理的是标注域的仿射投影；纹理缝合处理的是视图域的置信度融合，两者尚未打通</td></tr>
+          <tr><td><a href="../native-3d-texture/index.html">原生 3D 纹理生成研究资料</a></td><td>c<sub>geo</sub> = 0.5·normal + 0.5·position 是几何条件的明确配方；backbone 为 FLUX.2 Klein base-9B</td><td>仍是 2D 多视图打包 + 烘焙，不是在 3D 原生表示上生成；与 UltraTex 的 FLUX.2 路线可对照基座选择</td></tr>
+          <tr><td><a href="../direct3d-v3/index.html">Direct3D-V3 专题</a></td><td>外观端把「数据规格」统一；几何端把「VAE」拆掉</td><td>Direct3D-V3 在 §6 把 PBR / material / texture 列为 future work；两篇正好是同一缺口的两端</td></tr>
+          <tr class="ours"><td>normal / position 视角编辑基座调研</td><td>geometry CFG 的独立证据：text CFG 无效、reference CFG 出伪影、几何条件才稳</td><td>几何条件在这里用于生成阶段引导，不是可交互的 2D 视角编辑接口</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="block-title c-teal">开源与许可边界</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>项目</th><th>状态（据 GitHub README / News）</th><th>边界</th></tr></thead>
+        <tbody>
+          <tr><td>推理代码</td><td>2026-10-31 released</td><td>Linux x86_64 / Python 3.10 / CUDA 12.4 / PyTorch 2.6.0 / NVIDIA GPU；需编译 MIKU visibility CUDA 扩展</td></tr>
+          <tr><td>权重</td><td>2026-11-01 released，「公开数据训练版」+ 可选 4-step Turbo albedo adapter</td><td>Google Drive 分发；FLUX.2 Klein base-9B 与 DINO ViT-L/14（4 registers）需单独获取，上游许可各自保留</td></tr>
+          <tr><td>数据集 / 标注规范</td><td>未开放</td><td>100K 内部专有资产 + 人工复核环节；Table 1 的 20+4 类区间在论文里，但没有公开数据管线产物</td></tr>
+          <tr class="dim"><td>许可</td><td>论文标注 CC BY 4.0；README 只写 base / DINO 权重保留上游许可</td><td>README 未声明 MIKU adapter 自身的许可，商用前需单独确认</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <b>本站判断：</b>MIKU 的开源部分足够跑通「网格 + 参考图 → 带 PBR 的 OBJ/GLB」，但论文最核心的贡献——统一 PBR 规格的数据管线——恰恰是不可复现的部分。要复用它的结论，可复用的其实是 <b>Table 1 的语义-参数先验</b>与<b>消色光 / 几何条件 / 确定性 MR</b> 这几条设计契约，而不是那份 20K 数据集。
+    </div>
+  </div>
+</section>
+
+<!-- ⑨ 参数契约 -->
+<section id="spec">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">SECTION 09 · CONTRACT TABLES</div>
+      <h2>参数契约：训练、推理，以及两者不对齐的地方</h2>
+      <p>§5 Implementation Details 与项目页 README 的推理默认值分别列在下面两张表。最后一张表专门标出二者不能混用的地方——这是复现时最容易踩的坑。</p>
+    </div>
+
+    <h3 class="block-title">训练契约（论文 §5）</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>项</th><th>值</th><th>项</th><th>值</th></tr></thead>
+        <tbody>
+          <tr><td>骨干 / 微调</td><td>FLUX.2 backbone；冻结预训练骨架，仅训 LoRA</td><td>LoRA rank / scale</td><td class="num">256 / 256</td></tr>
+          <tr><td>硬件 / batch</td><td>32 × NVIDIA A800；total batch 64</td><td>优化器</td><td>AdamW，β₁=0.9，β₂=0.999</td></tr>
+          <tr><td>学习率 / warmup</td><td>5 × 10⁻⁵；前 2,000 步线性 warm-up</td><td>timestep 采样</td><td>logit-normal，μ=−1，σ=1</td></tr>
+          <tr><td>Albedo 阶段</td><td>512² × 5,000 步 → 1024² × 10,000 步</td><td>MR 阶段</td><td>512² × 15,000 步</td></tr>
+          <tr><td>输出分辨率</td><td>albedo 1024² / metallic–roughness 512²</td><td>蒸馏</td><td>DMD：30 步 teacher → 6 步 student</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="block-title c-indigo">推理契约（项目页 README 默认值）</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Setting</th><th>默认值</th><th>CLI / 配置覆盖</th></tr></thead>
+        <tbody>
+          <tr><td>几何渲染 / 恢复相机视图</td><td class="num">1024 × 1024</td><td><code>--render-size 1024 --resolution 1024</code></td></tr>
+          <tr><td>UV 纹理尺寸</td><td class="num">2048 × 2048</td><td><code>--texture-size 2048</code></td></tr>
+          <tr><td>Albedo steps / seed / geometry CFG</td><td class="num">10 / 0 / 2.0</td><td><code>--steps 10 --seed 0 --guidance 2</code></td></tr>
+          <tr><td>Albedo packed canvas 最长边</td><td class="num">2048</td><td>YAML 的 <code>miku_max_canvas_size</code></td></tr>
+          <tr><td>PBR steps / seed</td><td class="num">20 / 99</td><td><code>--pbr-steps 20 --pbr-seed 99</code></td></tr>
+          <tr><td>PBR layout</td><td>pack</td><td><code>--pbr-mode pack</code> 或 <code>--pbr-mode nonpack</code></td></tr>
+          <tr><td>MR 背景 whitening</td><td>开启</td><td><code>--no-pbr-background-white</code> 关闭</td></tr>
+          <tr><td>相机 / 导出</td><td>6 台相机贯穿 conditioning / prediction / baking；OBJ + GLB</td><td>网格归一化渲染后按原坐标导出，默认展开 UV</td></tr>
+          <tr class="ours"><td>glTF 通道约定</td><td>G = roughness，B = metallic</td><td>GLB 内嵌无损 albedo 与 metallic–roughness 纹理</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="block-title c-red">论文实验设置 vs 开源推理默认：别混用</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>契约项</th><th>论文 §4.1 / §6</th><th>开源 README</th><th>本站提示</th></tr></thead>
+        <tbody>
+          <tr><td>Albedo 采样步数</td><td>DMD 把 30 步 teacher 蒸成 6 步 student</td><td>Base 默认 10 步；Turbo 为 4 步 albedo adapter</td><td>「6 步」是论文蒸馏设置，不是仓库默认</td></tr>
+          <tr><td>推理耗时</td><td>整体平均约 40 s；Table 2 记 40+12</td><td>未给统一耗时；默认 albedo 10 + PBR 20 步</td><td>引用 40 s 时须标论文实验配置</td></tr>
+          <tr><td>MR 预测</td><td>确定性、推理无噪声（式 10）</td><td>仍有 <code>--pbr-steps 20</code> 的迭代设置</td><td>「确定性」指不加随机噪声，不等于单步</td></tr>
+          <tr><td>训练数据</td><td>260K 洗到约 20K，含 100K 内部资产</td><td>权重为「公开数据训练版」</td><td>开源权重与论文实验模型不是同一份训练数据</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="summary-box">
+      <b>契约一句话：</b>几何条件始终是 <code>0.5·normal + 0.5·position</code>、6 视角、albedo 1024² / MR 512²、glTF 的 G=roughness / B=metallic；但步数、耗时与训练数据三处，论文数字和开源默认不是同一套配置，引用时必须标来源。
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">3D-Research · MIKU 深度解读 · 更新于 2026-12-11 · <a href="../index.html">返回首页</a> · <a href="../pbr-materials/index.html">PBR 材质专题</a> · <a href="../3d-generation-2026/index.html">前沿合集</a></div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  var C = (typeof Chart === 'undefined') ? null : Chart;
+  var FF = '"Segoe UI","PingFang SC",system-ui,sans-serif';
+  var GRID = '#eef2f8';
+
+  function mkAxis(extra){
+    var a = {ticks:{font:{size:11,family:FF}}, grid:{color:GRID}};
+    if (extra) { for (var k in extra) { a[k] = extra[k]; } }
+    if (extra && extra.position === 'right' && !extra.grid) { a.grid = {display:false}; }
+    return a;
+  }
+
+  function opts(yLeft, yRight){
+    var s = {
+      x:{ticks:{font:{size:10.5,family:FF}, autoSkip:false, maxRotation:34, minRotation:0}, grid:{display:false}},
+      y:mkAxis(yLeft)
+    };
+    if (yRight) { s.y1 = mkAxis(yRight); }
+    return {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{labels:{font:{size:11,family:FF}, boxWidth:12, boxHeight:12, usePointStyle:true}},
+        tooltip:{titleFont:{size:12.5,family:FF}, bodyFont:{size:12,family:FF}}
+      },
+      scales:s
+    };
+  }
+
+  function build(id, type, data, yLeft, yRight){
+    var el = document.getElementById(id);
+    if (!el) return;
+    new C(el, {type:type, data:data, options:opts(yLeft, yRight)});
+  }
+
+  if (C) {
+    // c1: Table 1，20 个预定义类别的 roughness 经验区间（浮动柱）
+    build('c1','bar',{
+      labels:['Metal','Liquid','Glass','Eye','Gem','Gold','Ceramic','Teeth','Lips','Plastic','Hair','Skin','Wood','Bone','Rubber','Leather','Stone','Fur','Fabric','Paper'],
+      datasets:[{label:'Roughness 参考区间',
+        data:[[0.00,0.10],[0.01,0.04],[0.02,0.05],[0.02,0.12],[0.03,0.07],[0.09,0.15],[0.15,0.26],[0.28,0.34],[0.30,0.36],[0.32,0.38],[0.35,0.45],[0.40,0.50],[0.40,0.60],[0.47,0.54],[0.48,0.61],[0.49,0.56],[0.66,0.73],[0.73,0.80],[0.77,0.84],[0.82,0.89]],
+        backgroundColor:'#7ea6f2', borderColor:'#2563eb', borderWidth:1, borderRadius:3}]
+    }, {min:0, max:1});
+
+    // c2: Table 2，FID 与 CMMD 双轴
+    build('c2','bar',{
+      labels:['MvAdapter','UniTex','HY3D-2.1','LumiTex','Ours'],
+      datasets:[
+        {label:'FID ↓', data:[165.49,161.27,154.88,144.61,121.25],
+         backgroundColor:['#dce6f8','#dce6f8','#bfd4fb','#7ea6f2','#2563eb']},
+        {type:'line', label:'CMMD ↓', data:[2.2235,2.1898,2.2625,1.8677,1.4652],
+         borderColor:'#ea8a3c', backgroundColor:'#ea8a3c', tension:.25, pointRadius:4, yAxisID:'y1'}
+      ]
+    }, {min:100, max:180}, {position:'right', min:1.2, max:2.4});
+
+    // c3: Table 2，LPIPS 与 CLIP-I 双轴
+    build('c3','bar',{
+      labels:['MvAdapter','UniTex','HY3D-2.1','LumiTex','Ours'],
+      datasets:[
+        {label:'LPIPS ↓', data:[0.2383,0.2174,0.2167,0.1992,0.1612],
+         backgroundColor:['#d9f0e4','#d9f0e4','#b9e3cd','#79c6a8','#0d9488']},
+        {type:'line', label:'CLIP-I ↑', data:[0.9097,0.9052,0.9132,0.9215,0.9411],
+         borderColor:'#8b5cf6', backgroundColor:'#8b5cf6', tension:.25, pointRadius:4, yAxisID:'y1'}
+      ]
+    }, {min:0.14, max:0.26}, {position:'right', min:0.89, max:0.96});
+
+    // c4: Table 2，两阶段耗时相加
+    build('c4','bar',{
+      labels:['MvAdapter','UniTex','HY3D-2.1','LumiTex','Ours'],
+      datasets:[{label:'Inference Time (s) ↓', data:[36,220,48,220,52],
+        backgroundColor:['#dce6f8','#f3b8ae','#dce6f8','#f3b8ae','#2563eb']}]
+    }, {min:0, max:240});
+
+    // c5: Fig. 10 用户研究
+    build('c5','bar',{
+      labels:['MV-Adapter','UniTEX','HY3D-2.1','LumiTex','Ours'],
+      datasets:[
+        {label:'Reference Image consistency', data:[2.35,2.62,2.52,2.86,4.49], backgroundColor:'#8494a9'},
+        {label:'Quality', data:[2.44,2.72,2.72,2.93,4.51], backgroundColor:'#d9a5d6'}
+      ]
+    }, {min:0, max:5});
+
+    // c6: Table 3 各指标相对改善幅度（本站计算，统一取正值为「改善」）
+    build('c6','bar',{
+      labels:['FID','CMMD','LPIPS','CLIP-I','CLIP-FID'],
+      datasets:[{label:'相对改善 (%)', data:[5.68,5.10,4.50,0.74,11.95],
+        backgroundColor:['#7ea6f2','#7ea6f2','#7ea6f2','#bfd4fb','#2563eb']}]
+    }, {min:0, max:13});
+
+    // c7: Fig. 13 右，Hunyuan3D-V2.1 五点评分
+    build('c7','bar',{
+      labels:['Pretrained','Fine-tune (raw)','Fine-tune (curated)'],
+      datasets:[{label:'Mean rating (5-point) ↑', data:[3.04,2.11,3.88],
+        backgroundColor:['#dce6f8','#f3b8ae','#0d9488']}]
+    }, {min:0, max:5});
+  } else {
+    document.querySelectorAll('.chart-box').forEach(function(box){
+      var tip = document.createElement('p');
+      tip.className = 'chart-note';
+      tip.textContent = '图表需要联网加载 Chart.js，当前离线。所有数据见上方表格。';
+      box.appendChild(tip);
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
